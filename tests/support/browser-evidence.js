@@ -74,7 +74,16 @@ export async function runEvidenceSmoke(newPage, base, check) {
             modelPrompts.push(JSON.parse(options.body).messages[1].content);
             const modelReview = {
                 germline_pathogenicity: { classification: 'Uncertain significance', condition: 'Example condition', rationale: 'Germline fixture' },
-                somatic_oncogenicity: { classification: 'Insufficient evidence', rationale: 'Somatic fixture' },
+                // OM1 beside OS3 is a combination the oncogenicity SOP rules out, so the
+                // endpoint counts OS3 and OP4 only: 5 points, short of this classification.
+                somatic_oncogenicity: {
+                    classification: 'Likely oncogenic', rationale: 'Somatic fixture',
+                    evidence_codes: [
+                        { code: 'OS3', evidence: 'Example hotspot' },
+                        { code: 'OM1', evidence: 'Example domain' },
+                        { code: 'OP4', evidence: 'Example frequency' }
+                    ]
+                },
                 resistance_or_lack_of_benefit: [{
                     therapy: 'Example therapy', tumor_type: 'Example tumor', biomarker_context: 'Example biomarker',
                     evidence: 'Example source', url: 'https://example.invalid/resistance'
@@ -224,6 +233,30 @@ export async function runEvidenceSmoke(newPage, base, check) {
                 await ai.getByText('Somatic oncogenicity', { exact: true }).waitFor();
                 assert.equal(await ai.getByRole('link', { name: 'Example therapy' }).getAttribute('href'), 'https://example.invalid/resistance');
                 assert.ok(await ai.getByText(/Example tumor.*Example biomarker.*Example source/).isVisible());
+                // The somatic criteria come back scored by the endpoint and are drawn on
+                // the ClinGen/CGC/VICC table and point scale.
+                const oncogenicity = ai.locator('.onc-evidence');
+                assert.equal(await oncogenicity.locator('.onc-total').textContent(), '+5 points · Uncertain significance · 2 criteria applied');
+                assert.match(await oncogenicity.locator('.onc-disagreement').textContent(), /states Likely oncogenic.*\+5 points.*Uncertain significance/);
+                assert.deepEqual(await oncogenicity.locator('.onc-crit.is-met').evaluateAll(boxes => boxes.map(box => box.dataset.code)), ['OP4', 'OS3']);
+                assert.deepEqual(await oncogenicity.locator('.onc-crit.is-not-counted').evaluateAll(boxes => boxes.map(box => box.dataset.code)), ['OM1']);
+                assert.ok(await oncogenicity.getByText('Example hotspot', { exact: true }).isVisible());
+                assert.ok(await oncogenicity.getByText('OM1 cannot be applied together with OS3.', { exact: true }).isVisible());
+                // At 390px the table scrolls inside its own box, which opens on the
+                // first applied criterion, and the marker stands in the band it names.
+                assert.ok(await oncogenicity.evaluate(section => {
+                    const inside = (inner, outer) => inner.left >= outer.left - 1 && inner.right <= outer.right + 1;
+                    const box = selector => section.querySelector(selector).getBoundingClientRect();
+                    const frame = section.getBoundingClientRect();
+                    const marker = box('.onc-scale-marker').left;
+                    const band = box('.onc-band-vus');
+                    return section.scrollWidth <= section.clientWidth && frame.right <= innerWidth
+                        && getComputedStyle(section.querySelector('.onc-table-hint')).display !== 'none'
+                        && inside(box('.onc-crit.is-met'), box('.onc-table-wrap'))
+                        && inside(box('.onc-scale-value'), frame)
+                        && marker > band.left && marker < band.right;
+                }));
+                check('AI review: the oncogenicity table and point scale are drawn from the endpoint\'s scoring', true);
                 const prompts = [await copiedPrompt.inputValue(), modelPrompts.at(-1)];
                 for (const prompt of prompts) {
                     pageEvidence(promptContext(prompt), { citationFailure });

@@ -1170,3 +1170,396 @@ footer a:hover {
     margin-bottom: 0.35rem;
     line-height: 1.4;
 }
+
+/* ── ClinGen/CGC/VICC oncogenicity evidence under the AI review ─────────────
+   The point scale and the criteria table (see buildOncogenicityEvidence in
+   script.js). Colour never carries the meaning alone: every band of the scale
+   is labelled with its name and range, the total is written out, and an applied
+   criterion carries a tick and its signed points as well as its tint. */
+.onc-evidence {
+    margin: 0 0 1rem;
+}
+
+.onc-total {
+    margin: 0 0 0.5rem;
+    color: #1f2937;
+    font-size: 0.9rem;
+    line-height: 1.4;
+}
+
+.onc-total strong {
+    font-size: 1.05rem;
+}
+
+.onc-disagreement {
+    margin: 0 0 0.6rem;
+    padding: 0.55rem 0.65rem;
+    border: 1px solid #fde68a;
+    border-radius: 4px;
+    background: #fffbeb;
+    color: #92400e;
+    font-size: 0.82rem;
+    line-height: 1.4;
+}
+
+/* The scale. Five bands sized by the points they cover, drawn as one grid so
+   the marker's percentage lands on the same geometry as the bands. */
+.onc-scale {
+    margin: 0 0 0.9rem;
+}
+
+.onc-scale-plot {
+    position: relative;
+    padding-top: 2rem; /* room for the marker's label above the bar */
+    /* Half the width of the widest label ("−14 points"): how close to either
+       end the label's centre may come before it would leave the scale. */
+    --onc-label-half: 2.4rem;
+}
+
+.onc-scale-bar {
+    display: grid;
+    height: 12px;
+}
+
+/* A 2px gap of surface between neighbouring bands, made from each band's own
+   edges so that it costs no width and the marker's position stays exact. */
+.onc-band {
+    border-inline: 1px solid #fff;
+    /* One hairline per point: the scale counts in whole points. */
+    background-image: repeating-linear-gradient(
+        to right,
+        transparent 0,
+        transparent calc(100% / var(--onc-slots, 1) - 1px),
+        rgba(255, 255, 255, 0.5) calc(100% / var(--onc-slots, 1) - 1px),
+        rgba(255, 255, 255, 0.5) calc(100% / var(--onc-slots, 1))
+    );
+}
+
+.onc-band:first-child {
+    border-left: 0;
+    border-radius: 6px 0 0 6px;
+}
+
+.onc-band:last-child {
+    border-right: 0;
+    border-radius: 0 6px 6px 0;
+}
+
+/* Checked as a set for colour-blind separation between neighbours; the yellow
+   is faint against white, which is why each band is also named below it. */
+.onc-band-benign { background-color: #166534; }
+.onc-band-likely-benign { background-color: #16a34a; }
+.onc-band-vus { background-color: #facc15; }
+.onc-band-likely-oncogenic { background-color: #ea580c; }
+.onc-band-oncogenic { background-color: #991b1b; }
+
+.onc-scale-marker {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+    width: 0;
+}
+
+/* Stem from the label down to the dot. */
+.onc-scale-marker::before {
+    content: '';
+    position: absolute;
+    left: -0.5px;
+    bottom: 14px;
+    width: 1px;
+    height: 7px;
+    background: #111827;
+}
+
+/* The dot on the bar, ringed in the surface colour so it reads on any band. */
+.onc-scale-marker::after {
+    content: '';
+    position: absolute;
+    left: -8px;
+    bottom: -2px;
+    box-sizing: border-box;
+    width: 16px;
+    height: 16px;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #111827;
+}
+
+.onc-scale-value {
+    position: absolute;
+    bottom: 21px;
+    transform: translateX(-50%);
+    color: #111827;
+    font-size: 0.85rem;
+    font-weight: 700;
+    line-height: 1.2;
+    white-space: nowrap;
+}
+
+.onc-scale-labels {
+    display: grid;
+    margin-top: 0.3rem;
+    color: #4b5563;
+    font-size: 0.74rem;
+    line-height: 1.25;
+    text-align: center;
+}
+
+.onc-scale-label {
+    padding: 0 0.15rem;
+    overflow-wrap: anywhere;
+}
+
+.onc-scale-label.is-active {
+    color: #111827;
+    font-weight: 700;
+}
+
+.onc-label-short {
+    display: none;
+    text-decoration: none;
+}
+
+.onc-label-range {
+    font-variant-numeric: tabular-nums;
+    font-weight: 400;
+}
+
+/* The criteria table. Eight columns do not fit a phone, so the table scrolls
+   inside its own box and the page itself never scrolls sideways. */
+.onc-table-block {
+    margin: 0 0 0.6rem;
+    container-type: inline-size;
+}
+
+.onc-table-wrap {
+    overflow-x: auto;
+}
+
+/* Shown only where the table scrolls: where its box is narrower than the
+   table's own minimum width below. */
+.onc-table-hint {
+    display: none;
+    margin: 0 0 0.3rem;
+    color: #6b7280;
+    font-size: 0.74rem;
+    line-height: 1.3;
+}
+
+@container (max-width: 53.9rem) {
+    .onc-table-hint {
+        display: block;
+    }
+}
+
+.onc-table {
+    width: 100%;
+    min-width: 54rem;
+    /* Separate borders, each cell drawing its own right and bottom edge: with
+       collapsed borders a sticky cell leaves its borders behind when scrolled. */
+    border-collapse: separate;
+    border-spacing: 0;
+    table-layout: fixed;
+    color: #374151;
+    font-size: 0.76rem;
+    line-height: 1.3;
+}
+
+.onc-table th,
+.onc-table td {
+    padding: 0.3rem;
+    border: 0 solid #e5e7eb;
+    border-right-width: 1px;
+    border-bottom-width: 1px;
+    vertical-align: top;
+}
+
+.onc-table th {
+    background: #f8fafc;
+    font-weight: 600;
+}
+
+.onc-table thead th {
+    text-align: center;
+}
+
+/* The first column names the row. It stays in view while the table scrolls
+   sideways, so a marked cell can always be read against its category. */
+.onc-table thead th[scope="row"],
+.onc-table tbody th,
+.onc-table .onc-corner {
+    position: sticky;
+    left: 0;
+    z-index: 1;
+    width: 8.5rem;
+    text-align: left;
+}
+
+.onc-table thead th[scope="row"],
+.onc-table tbody th {
+    border-left-width: 1px;
+}
+
+.onc-table .onc-corner {
+    background: #fff;
+}
+
+.onc-table .onc-dir-benign {
+    border-top: 3px solid #166534;
+    color: #166534;
+}
+
+.onc-table .onc-dir-oncogenic {
+    border-top: 3px solid #991b1b;
+    color: #991b1b;
+}
+
+.onc-table .onc-points {
+    font-variant-numeric: tabular-nums;
+}
+
+/* One criterion. Unmet ones stay quiet so the applied ones stand out. */
+.onc-crit {
+    padding: 0.3rem 0.35rem;
+    border-radius: 4px;
+    color: #6b7280;
+}
+
+.onc-crit + .onc-crit {
+    margin-top: 0.3rem;
+}
+
+.onc-crit-text {
+    overflow-wrap: anywhere;
+}
+
+.onc-crit-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 0 0.4rem;
+    margin-bottom: 0.1rem;
+}
+
+.onc-code {
+    color: #4b5563;
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 0.72rem;
+    font-weight: 700;
+}
+
+.onc-crit-state {
+    font-size: 0.72rem;
+    font-weight: 700;
+    white-space: nowrap;
+}
+
+.onc-crit.is-met {
+    color: #111827;
+}
+
+.onc-crit.is-met .onc-code {
+    color: #111827;
+}
+
+.onc-crit.is-met .onc-crit-state::before {
+    content: '✓ ';
+}
+
+.onc-crit.is-met.onc-oncogenic {
+    background: #fee2e2;
+    box-shadow: inset 0 0 0 2px #b91c1c;
+}
+
+.onc-crit.is-met.onc-benign {
+    background: #dcfce7;
+    box-shadow: inset 0 0 0 2px #15803d;
+}
+
+.onc-crit.is-not-counted {
+    background: #f3f4f6;
+    box-shadow: inset 0 0 0 1px #9ca3af;
+}
+
+.onc-crit.is-not-counted .onc-crit-state {
+    font-weight: 600;
+}
+
+/* The same result in words: each listed criterion, its points, its evidence. */
+.onc-criteria-list {
+    margin: 0 0 0.6rem;
+    padding: 0;
+    list-style: none;
+    font-size: 0.85rem;
+    line-height: 1.4;
+}
+
+.onc-criteria-list li {
+    display: grid;
+    grid-template-columns: 3.6rem minmax(0, 1fr);
+    gap: 0 0.5rem;
+    margin-bottom: 0.4rem;
+}
+
+.onc-criteria-list .onc-code {
+    font-size: 0.8rem;
+    overflow-wrap: anywhere;
+}
+
+.onc-criteria-detail {
+    color: #1f2937;
+    font-weight: 600;
+}
+
+.onc-criteria-evidence {
+    grid-column: 2;
+    color: #374151;
+    overflow-wrap: anywhere;
+}
+
+/* An applied criterion the review gave no finding for. */
+.onc-criteria-evidence.is-missing {
+    color: #6b7280;
+    font-style: italic;
+}
+
+.onc-not-counted .onc-criteria-detail {
+    color: #4b5563;
+    font-weight: 400;
+}
+
+.onc-not-counted-title {
+    margin: 0.2rem 0 0.3rem;
+    color: #374151;
+    font-size: 0.82rem;
+    font-weight: 700;
+}
+
+.onc-source {
+    margin: 0;
+    color: #6b7280;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+
+@media (max-width: 640px) {
+    /* Band names do not fit under a narrow scale; their usual abbreviations do. */
+    .onc-label-full {
+        display: none;
+    }
+
+    .onc-label-short {
+        display: block;
+    }
+
+    .onc-scale-labels {
+        font-size: 0.7rem;
+    }
+
+    .onc-table thead th[scope="row"],
+    .onc-table tbody th,
+    .onc-table .onc-corner {
+        width: 6rem;
+    }
+}
