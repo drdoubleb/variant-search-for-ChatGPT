@@ -30,7 +30,7 @@ Write a clear, human-readable clinical interpretation for a knowledgeable clinic
 Use these sections in order.
 
 1. Germline pathogenicity — give the classification, the evaluated condition, and the independent rationale.
-2. Somatic oncogenicity — give the classification and the supporting rationale.
+2. Somatic oncogenicity — give the classification, each evidence criterion applied with its code, strength, points and the finding that meets it, the point total, and the supporting rationale.
 3. Tumor-specific clinical significance — name the submitted tumor type and the assigned AMP/ASCO/CAP tier. Give the evidence level for an assessed Tier I or II. Use Insufficient disease context or Insufficient evidence when applicable.
 4. FDA-approved therapies — give the drug, indication, biomarker, and supporting evidence for each finding.
 5. Resistance or lack of benefit — give the therapy, tumor type, biomarker, and evidence with a source for each finding.

@@ -1290,9 +1290,58 @@ This repo includes an optional AI interpretation endpoint at `api/ai-review.js`.
 }
 ```
 
-The endpoint prompts OpenRouter for three independent assessments in strict JSON. These are germline pathogenicity with the relevant condition, somatic oncogenicity, and tumor-specific clinical significance. Clinical significance uses AMP/ASCO/CAP Tier I through IV and levels A through D where applicable. A missing tumor type returns insufficient disease context with the tier unassigned. The site displays resistance and lack-of-benefit findings with their biomarker, disease and evidence alongside therapies, trial leads, and limitations. Older clients receive the flat pathogenicity and AMP tier fields derived from the structured assessment. [AMP/ASCO/CAP clinical significance guidance](https://pubmed.ncbi.nlm.nih.gov/27993330/) · [ClinGen somatic oncogenicity guidance](https://pubmed.ncbi.nlm.nih.gov/35101336/)
+The endpoint prompts OpenRouter for three independent assessments in strict JSON. These are germline pathogenicity with the relevant condition, somatic oncogenicity with the ClinGen/CGC/VICC evidence criteria applied (see the evidence table below), and tumor-specific clinical significance. Clinical significance uses AMP/ASCO/CAP Tier I through IV and levels A through D where applicable. A missing tumor type returns insufficient disease context with the tier unassigned. The site displays resistance and lack-of-benefit findings with their biomarker, disease and evidence alongside therapies, trial leads, and limitations. Older clients receive the flat pathogenicity and AMP tier fields derived from the structured assessment. [AMP/ASCO/CAP clinical significance guidance](https://pubmed.ncbi.nlm.nih.gov/27993330/) · [ClinGen somatic oncogenicity guidance](https://pubmed.ncbi.nlm.nih.gov/35101336/)
 
 AI output is intended for research and education only and must be verified against current FDA labeling, guidelines, curated databases, and trial eligibility criteria before clinical use.
+
+### ClinGen/CGC/VICC oncogenicity evidence table
+
+Under the summary, the review card shows the evidence behind the somatic classification: the SOP's table of criteria with the ones the review applied highlighted, and the point total marked on the scale of classification ranges (Benign ≤ −7, Likely benign −6 to −1, Uncertain significance 0 to 5, Likely oncogenic 6 to 9, Oncogenic ≥ 10). The source is Horak et al., *Genet Med* 2022;24:986-998 ([PMID 35101336](https://pubmed.ncbi.nlm.nih.gov/35101336/)).
+
+The work is split three ways, so that nothing on screen rests on the model's arithmetic:
+
+1. **The model names the criteria.** `somatic_oncogenicity.evidence_codes` in the JSON schema is a list of `{ code, strength, evidence }`: one entry for each criterion the queried variant meets, `strength` only where a criterion is applied below its listed strength, and `evidence` the finding that meets it. The prompt lists all seventeen criteria with their definitions, their points and the rules for combining them.
+2. **The backend scores them.** `normalizeReview()` replaces the model's list with `somatic_oncogenicity.scoring`:
+
+   ```json
+   {
+     "criteria": [
+       { "code": "OS2", "strength": "Moderate", "points": 2, "downgraded_from": "Strong", "evidence": "…" },
+       { "code": "OS3", "strength": "Strong", "points": 4, "downgraded_from": null, "evidence": "…" }
+     ],
+     "not_counted": [
+       { "code": "OM1", "reason": "OM1 cannot be applied together with OS3.", "evidence": "…" }
+     ],
+     "total_points": 6,
+     "classification": "Likely oncogenic",
+     "agrees_with_classification": true
+   }
+   ```
+
+3. **The page draws it.** `buildOncogenicityEvidence()` in `script.js` builds the scale, the table and a list of the applied criteria with the model's evidence for each. The table's HTML lives in the page; the response only says which cells to mark and where the total sits.
+
+What the backend decides (`scoreOncogenicityEvidence()` in `api/_oncogenicity-criteria.js`):
+
+- **Points.** Very Strong 8, Strong 4, Moderate 2, Supporting 1, negative for a benign criterion. A criterion counts once, however often the model lists it.
+- **Strength.** The SOP lets a curator apply six criteria at a lower strength — OVS1, OS2, OM1, OM2, OM4 and SBS2 — and those take the points of the strength the model states. A lower strength on any other criterion means the criterion is not fully met, so it is not counted. A strength above the criterion's own is read as the criterion being met, at its listed strength.
+- **Combinations the SOP rules out.** OM1 with OS1 or OS3; OM2 with OVS1; OM3 with OM1 or OM4; OM4 with OS1, OS3 or OM1. The hotspot criteria (OS3, OM3, OP3) and the frequency criteria (SBVS1, SBS1) are tiers of one measurement, so only the strongest listed counts, and OP4 (absent from controls) is not counted beside SBVS1 or SBS1. A criterion is ruled out by anything the review lists as met, including a criterion that is itself ruled out, because the SOP's wording is "cannot be used if OM1 is applicable".
+- **Codes that are not criteria.** An ACMG/AMP germline code such as PM2, or a misspelling, is listed as not counted.
+- **Left to the model.** The SOP allows OS3 or OS2 beside OS1 only for evidence about the particular nucleotide change. That cannot be checked from the codes alone, so the prompt states the rule and the combination is counted as given.
+
+Everything that is not counted is returned with its reason and shown under the table as "Listed by the review but not counted", so a dropped criterion is visible instead of silently missing from the total.
+
+Design decisions worth knowing before changing this:
+
+- **The SOP's overview figure is not the full list.** That figure (the table most people know) is captioned "not all criteria are listed": it leaves out OM1, OM2 and OP2. The page shows all seventeen, so the marked cells always add up to the marked total. OM1 sits in Functional Data and OM2 in Predictive Data, where the ACMG/AMP table puts their germline counterparts, and OP2 has an added "Tumor Type" row.
+- **The model's classification is not overwritten.** When the points give a different classification, `agrees_with_classification` is `false` and the page shows a note with both, since the disagreement is what a reader most needs to see. "Insufficient evidence" is this site's label and not an SOP class, so it counts as agreeing with a total in the Uncertain significance range.
+- **`scoring` can be `null`,** and then nothing is drawn: a reply with no `evidence_codes` list (a model that ignored the field), or a review that reports Insufficient evidence and listed no criterion. A review of Uncertain significance with an empty list is drawn, at 0 points.
+- **The scale is drawn from −12 to +14.** A total beyond either end is pinned to that end with its real number on the label.
+- **A criterion counts even when the model gives no finding for it.** The scoring cannot judge evidence, only combinations, so the list under the table prints each applied criterion beside the finding the model gave, and says so where it gave none.
+- **Colour is never the only signal.** Applied cells carry a tick and their signed points, the bands are labelled with their names and ranges, the total is written out, and the scale has a text alternative. On a narrow screen the table scrolls sideways inside its own box, with the row labels kept in place and a line above the table saying that it scrolls.
+
+`script.js` is a classic script and cannot import the backend table, so it repeats each criterion's row and column. `tests/ai-review-oncogenicity.test.js` fails when the two copies disagree. It also checks the scoring against the paper's own worked examples (BRAF p.Gly469Glu: OS2 + OP1 + OP3 + OP4 = 7 points, Likely oncogenic; KRAS p.Arg164Gln: SBS2 at Supporting strength + OP1 = 0 points, Uncertain significance), every exclusion above, and the rendered markup.
+
+Copy-the-prompt mode carries the same criteria and asks for the codes, strengths, points and total in its somatic section. No table is drawn there, because the answer is read in the user's own chat.
 
 ### Abuse protection for the owner's key
 
@@ -1336,10 +1385,11 @@ The two prompts share their clinical guidance so they cannot drift apart:
 | File | Role |
 | --- | --- |
 | `api/_ai-review-prompt-core.js` | **Shared clinical guidance** — Independent assessments, AMP/ASCO/CAP tier definitions, evidence guidance, and the self-check. Format-neutral: it never mentions JSON, schemas, or arrays. **Tiering and evidence edits go here** and take effect in both prompts. |
+| `api/_oncogenicity-criteria.js` | **The ClinGen/CGC/VICC oncogenicity criteria** — each code's definition, strength, points and exclusions, plus the point ranges. It generates the criteria section of the core and scores the codes a review returns, so the model is told about exactly the criteria its answer is checked with. **Edit a criterion, its points, or a combining rule here.** |
 | `api/_ai-review-prompt.js` | Core + a **JSON** output-format section (the schema, field semantics). Used by "Run AI review". |
 | `api/_ai-review-prompt-human.js` | Core + a **Markdown** output-format section (numbered sections for a reader). Used by "Copy prompt". |
 
-All three are underscore-prefixed because Vercel turns every non-underscore `.js` file in `api/` into a Serverless Function, and the Hobby plan caps a deployment at **12**. These are imported modules, not endpoints — same convention as `_ncbi.js`, `_ratelimit.js`, and `_turnstile.js`. `tests/vercel-function-count.test.js` enforces the budget and checks that every counted file really does default-export a handler, so a missing underscore fails locally instead of at deploy time.
+All four are underscore-prefixed because Vercel turns every non-underscore `.js` file in `api/` into a Serverless Function, and the Hobby plan caps a deployment at **12**. These are imported modules, not endpoints — same convention as `_ncbi.js`, `_ratelimit.js`, and `_turnstile.js`. `tests/vercel-function-count.test.js` enforces the budget and checks that every counted file really does default-export a handler, so a missing underscore fails locally instead of at deploy time.
 
 Earlier versions used one JSON template plus a trailing "disregard the JSON instructions" override for copy-prompt mode. The resulting self-contradiction confused weaker models, so each prompt is now internally consistent end to end. `tests/ai-review-prompt.test.js` enforces both properties: that the clinical core is byte-identical in the two prompts, and that the human prompt contains no JSON/schema instruction or override phrasing.
 

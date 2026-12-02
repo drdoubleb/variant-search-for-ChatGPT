@@ -1,9 +1,15 @@
 // Shared schema and output normalization for the site's AI review.
+import {
+    EVIDENCE_STRENGTHS, ONCOGENICITY_CODES, ONCOGENICITY_CRITERIA,
+    pointsAgreeWithClassification, scoreOncogenicityEvidence
+} from './_oncogenicity-criteria.js';
+
 const GERMLINE_CLASSIFICATIONS = ['Pathogenic', 'Likely pathogenic', 'Uncertain significance', 'Likely benign', 'Benign', 'Insufficient evidence'];
 const SOMATIC_CLASSIFICATIONS = ['Oncogenic', 'Likely oncogenic', 'Uncertain significance', 'Likely benign', 'Benign', 'Insufficient evidence'];
 const TIER_LEVELS = new Map([
     ['Tier I', ['A', 'B']], ['Tier II', ['C', 'D']], ['Tier III', [null]], ['Tier IV', [null]]
 ]);
+const DOWNGRADABLE = ONCOGENICITY_CRITERIA.filter(criterion => criterion.downgradable).map(criterion => criterion.code);
 
 export const REVIEW_SCHEMA = {
     germline_pathogenicity: {
@@ -13,6 +19,11 @@ export const REVIEW_SCHEMA = {
     },
     somatic_oncogenicity: {
         classification: SOMATIC_CLASSIFICATIONS.join(' | '),
+        evidence_codes: [{
+            code: ONCOGENICITY_CODES.join(' | '),
+            strength: `null for the listed strength, or ${EVIDENCE_STRENGTHS.slice(1).join(' | ')} when ${DOWNGRADABLE.slice(0, -1).join(', ')} or ${DOWNGRADABLE.at(-1)} is applied at a lower strength`,
+            evidence: 'the finding that meets this criterion, with its source'
+        }],
         rationale: 'brief explanation with attributed evidence'
     },
     clinical_significance: {
@@ -36,6 +47,27 @@ function normalizeAssessment(assessment, labels) {
     const submitted = canonicalText(assessment?.classification);
     const classification = labels.find(label => label.toLowerCase() === submitted);
     return { classification: classification || 'Insufficient evidence', rationale: classification ? cleanText(assessment.rationale) : '' };
+}
+
+// The ClinGen/CGC/VICC points behind the somatic classification. The model
+// names the criteria it found met; the points, the total and the classification
+// that total gives are worked out here (see ./_oncogenicity-criteria.js), so
+// the table on the page cannot show arithmetic the SOP does not support.
+//
+// The model's own classification is left as it wrote it. Where the points give
+// a different one, `agrees_with_classification` is false and the page says so:
+// replacing the model's conclusion would hide the disagreement a reader most
+// needs to see.
+//
+// Returns null when there is nothing to draw: a review with no list of codes
+// (an older client's cached reply, a model that ignored the field), or one
+// that reports insufficient evidence and applied no criterion.
+function normalizeOncogenicityScoring(assessment, classification) {
+    const scoring = scoreOncogenicityEvidence(assessment?.evidence_codes);
+    if (!scoring) return null;
+    const nothingListed = !scoring.criteria.length && !scoring.not_counted.length;
+    if (nothingListed && classification === 'Insufficient evidence') return null;
+    return { ...scoring, agrees_with_classification: pointsAgreeWithClassification(classification, scoring.classification) };
 }
 
 function normalizeClinicalSignificance(assessment, tumorType) {
@@ -67,6 +99,7 @@ export function normalizeReview(review, context) {
     const germline = normalizeAssessment(review.germline_pathogenicity, GERMLINE_CLASSIFICATIONS);
     germline.condition = germline.classification !== 'Insufficient evidence' ? cleanText(review.germline_pathogenicity?.condition) || null : null;
     const somatic = normalizeAssessment(review.somatic_oncogenicity, SOMATIC_CLASSIFICATIONS);
+    somatic.scoring = normalizeOncogenicityScoring(review.somatic_oncogenicity, somatic.classification);
     const clinical = normalizeClinicalSignificance(review.clinical_significance, cleanText(context.tumor_type));
     const legacyTier = clinical.tier ? `${clinical.tier}${clinical.evidence_level || ''}`
         : clinical.status === 'insufficient_disease_context' ? 'Insufficient disease context' : 'Insufficient evidence';

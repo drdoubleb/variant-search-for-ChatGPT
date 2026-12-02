@@ -8421,6 +8421,370 @@ function appendAiReviewAssessments(parent, review) {
     parent.appendChild(sections);
 }
 
+// ── ClinGen/CGC/VICC oncogenicity evidence under the AI review ─────────────
+// The somatic oncogenicity SOP (Horak et al. 2022, PMID 35101336) scores a
+// variant by adding the points of the evidence criteria it meets. The review
+// names the criteria; the backend scores them (api/_oncogenicity-criteria.js
+// decides what counts and for how many points) and this draws the result: the
+// SOP's table with the applied criteria marked, and the total on the scale of
+// classification ranges.
+//
+// The layout follows the SOP's overview figure, which is captioned "not all
+// criteria are listed": it leaves out OM1, OM2 and OP2. They are drawn here too,
+// because a review may apply them and the marked cells have to add up to the
+// marked total. Cell texts are the figure's own, or the criterion's wording
+// shortened where the figure has none.
+//
+// Each criterion's column (direction and strength) and row are repeated from
+// the backend table, since a classic script cannot import it;
+// tests/ai-review-oncogenicity.test.js fails when the two disagree.
+//
+// The markup is built from divs, not spans: the stylesheet turns every span
+// inside a card into a block with a bottom margin.
+const ONCOGENICITY_STRENGTH_POINTS = { 'Very Strong': 8, Strong: 4, Moderate: 2, Supporting: 1 };
+const ONCOGENICITY_TABLE_COLUMNS = [
+    { direction: 'benign', strength: 'Very Strong' },
+    { direction: 'benign', strength: 'Strong' },
+    { direction: 'benign', strength: 'Supporting' },
+    { direction: 'oncogenic', strength: 'Supporting' },
+    { direction: 'oncogenic', strength: 'Moderate' },
+    { direction: 'oncogenic', strength: 'Strong' },
+    { direction: 'oncogenic', strength: 'Very Strong' }
+];
+const ONCOGENICITY_TABLE_ROWS = ['Population Data', 'Functional Data', 'Predictive Data', 'Cancer Hotspots', 'Computational Evidence', 'Tumor Type'];
+const ONCOGENICITY_TABLE_CRITERIA = [
+    { code: 'SBVS1', row: 'Population Data', direction: 'benign', strength: 'Very Strong', text: 'MAF is >5%' },
+    { code: 'SBS1', row: 'Population Data', direction: 'benign', strength: 'Strong', text: 'MAF is >1%' },
+    { code: 'OP4', row: 'Population Data', direction: 'oncogenic', strength: 'Supporting', text: 'Absent in population databases' },
+    { code: 'SBS2', row: 'Functional Data', direction: 'benign', strength: 'Strong', text: 'Well-established functional studies show no oncogenic effects' },
+    { code: 'OM1', row: 'Functional Data', direction: 'oncogenic', strength: 'Moderate', text: 'Critical and well-established part of a functional domain' },
+    { code: 'OS2', row: 'Functional Data', direction: 'oncogenic', strength: 'Strong', text: 'Well-established functional studies supportive of an oncogenic effect' },
+    { code: 'SBP2', row: 'Predictive Data', direction: 'benign', strength: 'Supporting', text: 'Silent mutation (no predicted impact on splicing)' },
+    { code: 'OM2', row: 'Predictive Data', direction: 'oncogenic', strength: 'Moderate', text: 'Protein length change: in-frame deletion or insertion, or stop-loss in a tumor suppressor' },
+    { code: 'OM4', row: 'Predictive Data', direction: 'oncogenic', strength: 'Moderate', text: 'Missense change at an amino acid residue where a different missense change determined to be oncogenic has been documented' },
+    { code: 'OS1', row: 'Predictive Data', direction: 'oncogenic', strength: 'Strong', text: 'Same amino acid change as a previously established oncogenic mutation' },
+    { code: 'OVS1', row: 'Predictive Data', direction: 'oncogenic', strength: 'Very Strong', text: 'Null variant in tumor suppressor' },
+    { code: 'OP3', row: 'Cancer Hotspots', direction: 'oncogenic', strength: 'Supporting', text: 'Cancer hotspot with low frequency of recurrence' },
+    { code: 'OM3', row: 'Cancer Hotspots', direction: 'oncogenic', strength: 'Moderate', text: 'Cancer hotspot with moderate frequency of recurrence' },
+    { code: 'OS3', row: 'Cancer Hotspots', direction: 'oncogenic', strength: 'Strong', text: 'Cancer hotspot with high frequency of recurrence' },
+    { code: 'SBP1', row: 'Computational Evidence', direction: 'benign', strength: 'Supporting', text: 'All utilized lines of computational evidence suggest no impact of a variant' },
+    { code: 'OP1', row: 'Computational Evidence', direction: 'oncogenic', strength: 'Supporting', text: 'All utilized lines of computational evidence support oncogenicity' },
+    { code: 'OP2', row: 'Tumor Type', direction: 'oncogenic', strength: 'Supporting', text: 'Malignancy with a single genetic etiology' }
+];
+// The scale is drawn in whole points, one slot each, from -12 to +14: wide
+// enough for nearly every total, and a total beyond either end is pinned to
+// that end with its real number on the label. `from`/`to` are the slots a band
+// covers on the drawing; `range` is the SOP's range, whose outer ends are open.
+const ONCOGENICITY_SCALE_BANDS = [
+    { classification: 'Benign', key: 'benign', short: 'B', from: -12, to: -7, range: '≤ −7' },
+    { classification: 'Likely benign', key: 'likely-benign', short: 'LB', from: -6, to: -1, range: '−6 to −1' },
+    { classification: 'Uncertain significance', key: 'vus', short: 'VUS', from: 0, to: 5, range: '0 to 5' },
+    { classification: 'Likely oncogenic', key: 'likely-oncogenic', short: 'LO', from: 6, to: 9, range: '6 to 9' },
+    { classification: 'Oncogenic', key: 'oncogenic', short: 'O', from: 10, to: 14, range: '≥ 10' }
+];
+const ONCOGENICITY_SOP_URL = 'https://pubmed.ncbi.nlm.nih.gov/35101336/';
+
+// "+4", "−4", "0": the sign is always written, so direction never rests on colour.
+function oncogenicityPointsText(points) {
+    const value = Number(points) || 0;
+    return value > 0 ? `+${value}` : value < 0 ? `−${Math.abs(value)}` : '0';
+}
+
+function oncogenicityPointsLabel(points) {
+    return `${oncogenicityPointsText(points)} ${Math.abs(Number(points) || 0) === 1 ? 'point' : 'points'}`;
+}
+
+// Where a total sits along the scale, as a percentage of its width (the middle
+// of that point's slot), and whether it lies beyond the drawn range.
+function oncogenicityScalePosition(total) {
+    const first = ONCOGENICITY_SCALE_BANDS[0].from;
+    const last = ONCOGENICITY_SCALE_BANDS.at(-1).to;
+    const value = Number.isFinite(Number(total)) ? Math.round(Number(total)) : 0;
+    const drawn = Math.min(last, Math.max(first, value));
+    return { percent: ((drawn - first + 0.5) / (last - first + 1)) * 100, offScale: drawn !== value };
+}
+
+function oncogenicityBandFor(total) {
+    const { from } = ONCOGENICITY_SCALE_BANDS[0];
+    const { to } = ONCOGENICITY_SCALE_BANDS.at(-1);
+    const drawn = Math.min(to, Math.max(from, Math.round(Number(total) || 0)));
+    return ONCOGENICITY_SCALE_BANDS.find(band => drawn >= band.from && drawn <= band.to);
+}
+
+// What the page says when the review's own classification and the points it
+// earned disagree. Empty when they agree.
+function oncogenicityDisagreementText(stated, scoring) {
+    if (!scoring || scoring.agrees_with_classification !== false) return '';
+    const label = stated || 'Insufficient evidence';
+    if (!scoring.criteria?.length && !scoring.not_counted?.length) {
+        return `The review states ${label} but applied no ClinGen/CGC/VICC criteria, so the points do not support that classification.`;
+    }
+    return `The review states ${label}, but the criteria that count add up to ${oncogenicityPointsLabel(scoring.total_points)}, `
+        + `which is ${scoring.classification} under the ClinGen/CGC/VICC point ranges.`;
+}
+
+function buildOncogenicityScale(scoring) {
+    const columns = ONCOGENICITY_SCALE_BANDS.map(band => `minmax(0, ${band.to - band.from + 1}fr)`).join(' ');
+    const active = oncogenicityBandFor(scoring.total_points);
+    const { percent, offScale } = oncogenicityScalePosition(scoring.total_points);
+    const summary = `${oncogenicityPointsLabel(scoring.total_points)}: ${scoring.classification}`;
+
+    const scale = document.createElement('div');
+    scale.className = 'onc-scale';
+    scale.setAttribute('role', 'img');
+    scale.setAttribute('aria-label', `ClinGen/CGC/VICC point scale. ${summary}.`);
+
+    const plot = document.createElement('div');
+    plot.className = 'onc-scale-plot';
+    const left = `${percent.toFixed(3)}%`;
+    const marker = document.createElement('div');
+    marker.className = 'onc-scale-marker';
+    marker.style.left = left;
+    marker.title = offScale ? `${summary} (beyond the drawn range)` : summary;
+    // The label sits over the marker, but is held inside the scale: at either
+    // end it stops short of the edge instead of running off the card.
+    const value = document.createElement('div');
+    value.className = 'onc-scale-value';
+    value.style.left = `clamp(var(--onc-label-half), ${left}, calc(100% - var(--onc-label-half)))`;
+    value.textContent = oncogenicityPointsLabel(scoring.total_points);
+    plot.append(value, marker);
+
+    const bar = document.createElement('div');
+    bar.className = 'onc-scale-bar';
+    bar.style.gridTemplateColumns = columns;
+    const labels = document.createElement('div');
+    labels.className = 'onc-scale-labels';
+    labels.style.gridTemplateColumns = columns;
+    for (const band of ONCOGENICITY_SCALE_BANDS) {
+        const segment = document.createElement('div');
+        segment.className = `onc-band onc-band-${band.key}`;
+        segment.style.setProperty('--onc-slots', String(band.to - band.from + 1));
+        segment.title = `${band.classification}: ${band.range} points`;
+        bar.appendChild(segment);
+
+        const label = document.createElement('div');
+        label.className = `onc-scale-label${band === active ? ' is-active' : ''}`;
+        const full = document.createElement('div');
+        full.className = 'onc-label-full';
+        full.textContent = band.classification;
+        const short = document.createElement('abbr');
+        short.className = 'onc-label-short';
+        short.title = band.classification;
+        short.textContent = band.short;
+        const range = document.createElement('div');
+        range.className = 'onc-label-range';
+        range.textContent = band.range;
+        label.append(full, short, range);
+        labels.appendChild(label);
+    }
+    plot.appendChild(bar);
+    scale.append(plot, labels);
+    return scale;
+}
+
+function buildOncogenicityTable(scoring) {
+    const applied = new Map((scoring.criteria || []).map(item => [item.code, item]));
+    const notCounted = new Set((scoring.not_counted || []).map(item => item.code));
+
+    const table = document.createElement('table');
+    table.className = 'onc-table';
+    const caption = document.createElement('caption');
+    caption.className = 'sr-only';
+    caption.textContent = 'ClinGen/CGC/VICC oncogenicity evidence criteria by category and strength, with the criteria this review applied marked.';
+    table.appendChild(caption);
+
+    const headCell = (text, { scope = 'col', className = '', span = 0 } = {}) => {
+        const cell = document.createElement('th');
+        cell.setAttribute('scope', scope);
+        if (className) cell.className = className;
+        if (span) cell.setAttribute('colspan', String(span));
+        cell.textContent = text;
+        return cell;
+    };
+    const thead = document.createElement('thead');
+    const directions = document.createElement('tr');
+    const corner = document.createElement('td');
+    corner.className = 'onc-corner';
+    directions.appendChild(corner);
+    for (const [direction, label] of [['benign', 'Benign'], ['oncogenic', 'Oncogenic']]) {
+        directions.appendChild(headCell(label, {
+            scope: 'colgroup', className: `onc-dir onc-dir-${direction}`,
+            span: ONCOGENICITY_TABLE_COLUMNS.filter(column => column.direction === direction).length
+        }));
+    }
+    const strengths = document.createElement('tr');
+    strengths.appendChild(headCell('Evidence strength', { scope: 'row' }));
+    const points = document.createElement('tr');
+    points.appendChild(headCell('Points', { scope: 'row' }));
+    for (const column of ONCOGENICITY_TABLE_COLUMNS) {
+        strengths.appendChild(headCell(column.strength));
+        const sign = column.direction === 'benign' ? -1 : 1;
+        points.appendChild(headCell(oncogenicityPointsText(sign * ONCOGENICITY_STRENGTH_POINTS[column.strength]), { className: 'onc-points' }));
+    }
+    thead.append(directions, strengths, points);
+    table.appendChild(thead);
+
+    const tbody = document.createElement('tbody');
+    for (const row of ONCOGENICITY_TABLE_ROWS) {
+        const tr = document.createElement('tr');
+        tr.appendChild(headCell(row, { scope: 'row' }));
+        for (const column of ONCOGENICITY_TABLE_COLUMNS) {
+            const td = document.createElement('td');
+            const criteria = ONCOGENICITY_TABLE_CRITERIA.filter(criterion => criterion.row === row
+                && criterion.direction === column.direction && criterion.strength === column.strength);
+            for (const criterion of criteria) {
+                const item = applied.get(criterion.code);
+                const box = document.createElement('div');
+                box.className = `onc-crit onc-${criterion.direction}`;
+                box.dataset.code = criterion.code;
+                const head = document.createElement('div');
+                head.className = 'onc-crit-head';
+                const code = document.createElement('div');
+                code.className = 'onc-code';
+                code.textContent = criterion.code;
+                head.appendChild(code);
+                if (item || notCounted.has(criterion.code)) {
+                    const state = document.createElement('div');
+                    state.className = 'onc-crit-state';
+                    if (item) {
+                        box.classList.add('is-met');
+                        // The stylesheet draws the tick; these words are its spoken form.
+                        const spoken = document.createElement('div');
+                        spoken.className = 'sr-only';
+                        spoken.textContent = 'Applied: ';
+                        state.append(spoken, document.createTextNode(
+                            item.downgraded_from ? `${oncogenicityPointsText(item.points)} as ${item.strength}` : oncogenicityPointsText(item.points)));
+                    } else {
+                        box.classList.add('is-not-counted');
+                        state.textContent = 'not counted';
+                    }
+                    head.appendChild(state);
+                }
+                const text = document.createElement('div');
+                text.className = 'onc-crit-text';
+                text.textContent = criterion.text;
+                box.append(head, text);
+                td.appendChild(box);
+            }
+            tr.appendChild(td);
+        }
+        tbody.appendChild(tr);
+    }
+    table.appendChild(tbody);
+    return table;
+}
+
+// One line per criterion the review listed: what it counted for, and the finding
+// the review gave for it. This is the table and the scale again, in words.
+// `withoutEvidence` is what to say where the review named a criterion and gave
+// no finding for it; left empty, such an entry shows no second line.
+function buildOncogenicityCriteriaList(items, className, describe, withoutEvidence = '') {
+    const list = document.createElement('ul');
+    list.className = `onc-criteria-list ${className}`;
+    for (const item of items) {
+        const li = document.createElement('li');
+        const code = document.createElement('div');
+        code.className = 'onc-code';
+        code.textContent = item.code;
+        const detail = document.createElement('div');
+        detail.className = 'onc-criteria-detail';
+        detail.textContent = describe(item);
+        li.append(code, detail);
+        if (item.evidence || withoutEvidence) {
+            const evidence = document.createElement('div');
+            evidence.className = `onc-criteria-evidence${item.evidence ? '' : ' is-missing'}`;
+            evidence.textContent = item.evidence || withoutEvidence;
+            li.appendChild(evidence);
+        }
+        list.appendChild(li);
+    }
+    return list;
+}
+
+// On a narrow screen the table scrolls sideways inside its own box, and for an
+// oncogenic variant the columns it opens on are the empty benign ones. Scroll
+// that box (never the page) so the leftmost applied criterion sits just past
+// the row labels, which stay in place.
+function revealAppliedOncogenicityCriteria(section) {
+    const wrap = section?.querySelector('.onc-table-wrap');
+    if (!wrap || typeof wrap.getBoundingClientRect !== 'function' || !(wrap.scrollWidth > wrap.clientWidth)) return;
+    const applied = [...wrap.querySelectorAll('.onc-crit.is-met')];
+    const rowLabel = wrap.querySelector('tbody th');
+    if (!applied.length || !rowLabel) return;
+    const leftmost = Math.min(...applied.map(box => box.getBoundingClientRect().left));
+    wrap.scrollLeft += leftmost - rowLabel.getBoundingClientRect().right - 8;
+}
+
+// The whole section, or null when the review carries no scoring to draw (an
+// older backend, or a review that scored nothing).
+function buildOncogenicityEvidence(somatic) {
+    const scoring = somatic?.scoring;
+    if (!scoring || !Array.isArray(scoring.criteria) || !Number.isFinite(Number(scoring.total_points))) return null;
+    const section = document.createElement('section');
+    section.className = 'onc-evidence';
+
+    const title = document.createElement('h4');
+    title.textContent = 'ClinGen/CGC/VICC oncogenicity evidence';
+    section.appendChild(title);
+
+    const count = scoring.criteria.length;
+    const total = document.createElement('p');
+    total.className = 'onc-total';
+    const figure = document.createElement('strong');
+    figure.textContent = oncogenicityPointsLabel(scoring.total_points);
+    total.append(figure, document.createTextNode(
+        ` · ${scoring.classification} · ${count === 0 ? 'no criteria applied' : count === 1 ? '1 criterion applied' : `${count} criteria applied`}`));
+    section.appendChild(total);
+
+    const disagreement = oncogenicityDisagreementText(somatic.classification, scoring);
+    if (disagreement) {
+        const note = document.createElement('p');
+        note.className = 'onc-disagreement';
+        note.textContent = disagreement;
+        section.appendChild(note);
+    }
+
+    section.appendChild(buildOncogenicityScale(scoring));
+
+    // The table and, above it, a line the stylesheet shows only where the table
+    // is wider than the card and so scrolls sideways.
+    const block = document.createElement('div');
+    block.className = 'onc-table-block';
+    const hint = document.createElement('p');
+    hint.className = 'onc-table-hint';
+    hint.textContent = 'Scroll the table sideways to see every column.';
+    const wrap = document.createElement('div');
+    wrap.className = 'onc-table-wrap';
+    wrap.tabIndex = 0;
+    wrap.setAttribute('role', 'region');
+    wrap.setAttribute('aria-label', 'Oncogenicity evidence criteria table');
+    wrap.appendChild(buildOncogenicityTable(scoring));
+    block.append(hint, wrap);
+    section.appendChild(block);
+
+    if (count) {
+        // A criterion counts whether or not the review said what meets it, so a
+        // missing finding is stated: the reader should know the points are unexplained.
+        section.appendChild(buildOncogenicityCriteriaList(scoring.criteria, 'onc-applied', item =>
+            `${item.strength}${item.downgraded_from ? ` (lowered from ${item.downgraded_from})` : ''} · ${oncogenicityPointsLabel(item.points)}`,
+        'The review gave no finding for this criterion.'));
+    }
+    if (Array.isArray(scoring.not_counted) && scoring.not_counted.length) {
+        const heading = document.createElement('p');
+        heading.className = 'onc-not-counted-title';
+        heading.textContent = 'Listed by the review but not counted';
+        section.append(heading, buildOncogenicityCriteriaList(scoring.not_counted, 'onc-not-counted', item => item.reason || 'Not counted.'));
+    }
+
+    const source = document.createElement('p');
+    source.className = 'onc-source';
+    source.append(document.createTextNode('The AI review names the criteria; the points and their total are computed from the '));
+    appendEvidenceLink(source, 'ClinGen/CGC/VICC oncogenicity SOP', ONCOGENICITY_SOP_URL);
+    source.append(document.createTextNode(' (Horak et al., 2022).'));
+    section.appendChild(source);
+    return section;
+}
+
 function renderAiReview(review, targetEl) {
     targetEl.innerHTML = '';
     const disclaimer = document.createElement('div');
@@ -8434,6 +8798,12 @@ function renderAiReview(review, targetEl) {
     summary.className = 'ai-review-summary';
     summary.textContent = review?.summary || 'No AI summary returned.';
     targetEl.appendChild(summary);
+
+    const oncogenicityEvidence = buildOncogenicityEvidence(review?.somatic_oncogenicity);
+    if (oncogenicityEvidence) {
+        targetEl.appendChild(oncogenicityEvidence);
+        revealAppliedOncogenicityCriteria(oncogenicityEvidence);
+    }
 
     const therapiesTitle = document.createElement('h4');
     therapiesTitle.textContent = 'FDA-approved therapies';
@@ -15351,6 +15721,11 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
         geneMapTranscript, geneMapVariantLocus, geneMapProteinSpan, geneMapDomains, geneMapGeometry,
         // HTML/URL escaping
         escapeHtml, safeUrl,
+        // AI review: ClinGen/CGC/VICC oncogenicity evidence table and scale
+        ONCOGENICITY_STRENGTH_POINTS, ONCOGENICITY_TABLE_COLUMNS, ONCOGENICITY_TABLE_ROWS,
+        ONCOGENICITY_TABLE_CRITERIA, ONCOGENICITY_SCALE_BANDS,
+        oncogenicityPointsText, oncogenicityPointsLabel, oncogenicityScalePosition, oncogenicityBandFor,
+        oncogenicityDisagreementText, buildOncogenicityEvidence, renderAiReview,
         // openFDA label filtering
         findOpenFdaNegationSpans, openFdaGeneOnlyInNegativeContext,
         openFdaSynonymsFor, openFdaWordSpans, openFdaGeneAppearsAsWord,
