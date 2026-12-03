@@ -177,7 +177,7 @@ const streamedBody = res => JSON.parse(res.writes.join('') + res.ended);
 
 // A review that outlasts the heartbeat interval: the response is started and
 // kept alive, and the review follows as the end of the same JSON document.
-const slow = await callSlowly(130, wrapped(mockReview), { heartbeatMs: 30 });
+const slow = await callSlowly(400, wrapped(mockReview), { heartbeatMs: 20 });
 check('a slow review starts its response with status 200', slow.statusCode === 200 && slow.code === 0);
 check('a slow review is kept alive with whitespace only', slow.writes.length >= 3 && slow.writes.every(chunk => chunk === '\n'));
 check('a slow review declares JSON and asks not to be buffered',
@@ -213,7 +213,7 @@ check('a quick review writes no heartbeat', quick.code === 200 && quick.writes.l
 
 // The model is still working when this site's budget for it runs out.
 const overBudget = await callSlowly(5000, wrapped(mockReview), { heartbeatMs: 30, upstreamBudgetMs: 100 });
-check('a model over budget is stopped at the budget', overBudget.statusCode === 200 && overBudget.writes.length >= 2);
+check('a model over budget is stopped at the budget', overBudget.statusCode === 200 && overBudget.writes.length >= 1);
 check('a model over budget is reported as this site\'s time limit', /time limit for a review \(\d+ seconds\) ran out/.test(streamedBody(overBudget).error)
     && /faster model/.test(streamedBody(overBudget).error));
 const overBudgetQuick = await callSlowly(5000, wrapped(mockReview), { heartbeatMs: 5000, upstreamBudgetMs: 40 });

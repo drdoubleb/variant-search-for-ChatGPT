@@ -71,19 +71,31 @@ const completion = content => ({
 });
 
 // OpenRouter's stand-in: answers `model.payload` after `model.delayMs`, and
-// stops when the handler stops waiting for it.
-const model = { delayMs: 0, payload: completion(JSON.stringify(review)) };
+// stops when the handler stops waiting for it. `model.answered` counts its
+// answers; `model.answerNow()` ends a wait that a test has finished with, so
+// that no handler is left waiting when the next test starts.
+const model = { delayMs: 0, payload: completion(JSON.stringify(review)), answered: 0, waiting: new Set(), answerNow() { [...this.waiting].forEach(answer => answer()); } };
 const realFetch = globalThis.fetch;
 globalThis.fetch = (url, options = {}) => {
     if (!String(url).startsWith('https://openrouter.ai/')) return realFetch(url, options);
     return new Promise((resolve, reject) => {
-        const answer = setTimeout(() => resolve(Response.json(model.payload)), model.delayMs);
+        const answer = () => {
+            clearTimeout(timer);
+            model.waiting.delete(answer);
+            model.answered += 1;
+            resolve(Response.json(model.payload));
+        };
+        const timer = setTimeout(answer, model.delayMs);
+        model.waiting.add(answer);
         options.signal.addEventListener('abort', () => {
-            clearTimeout(answer);
+            clearTimeout(timer);
+            model.waiting.delete(answer);
             reject(new DOMException('This operation was aborted', 'AbortError'));
         });
     });
 };
+// The handler has sent its answer and the connection is done with.
+const settled = async () => { while (model.waiting.size) await sleep(5); await sleep(20); };
 
 const server = await serveHandlers({
     '/api/ai-review': handler,
@@ -133,21 +145,21 @@ try {
 
     await check('the connection carries the heartbeats while the model works', async () => {
         Object.assign(TIMING, { heartbeatMs: 30 });
-        Object.assign(model, { delayMs: 300, payload: completion(JSON.stringify(review)) });
-        const startedAt = Date.now();
+        Object.assign(model, { delayMs: 1000, payload: completion(JSON.stringify(review)) });
+        const answeredBefore = model.answered;
         const res = await realFetch(endpoint('/api/ai-review'), {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify({ model: 'openai/gpt-5-nano', context, openrouter_api_key: ownKey.apiKey })
         });
         // The response starts while the model is still working...
-        assert.ok(Date.now() - startedAt < 250, 'the headers must not wait for the model');
+        assert.equal(model.answered, answeredBefore, 'the headers must not wait for the model');
         assert.equal(res.status, 200);
         assert.match(res.headers.get('content-type'), /^application\/json/);
         assert.equal(res.headers.get('access-control-allow-origin'), '*');
         const reader = res.body.getReader();
         const first = await reader.read();
-        assert.ok(Date.now() - startedAt < 250, 'the first byte must not wait for the model');
+        assert.equal(model.answered, answeredBefore, 'the first byte must not wait for the model');
         assert.equal(new TextDecoder().decode(first.value).trim(), '');
         // ...and what follows the whitespace is the whole answer, as one document.
         let text = new TextDecoder().decode(first.value);
@@ -183,31 +195,37 @@ try {
     });
 
     await check('the page\'s deadline covers the body, not only the headers', async () => {
-        // The headers arrive with the first heartbeat, long before the deadline;
-        // a deadline that ended there would leave this request waiting on the model.
-        Object.assign(TIMING, { heartbeatMs: 30, upstreamBudgetMs: 600 });
-        Object.assign(model, { delayMs: 5000 });
+        // The headers arrive with the first heartbeat, long before the deadline.
+        // A deadline that ended there would leave this request waiting until
+        // the model answered or the server gave up on it, 30 s from now.
+        Object.assign(TIMING, { heartbeatMs: 30, upstreamBudgetMs: 30000 });
+        Object.assign(model, { delayMs: 30000 });
         API_TIMEOUT_MS.aiReview = 200;
-        const startedAt = Date.now();
+        const answeredBefore = model.answered;
         await assert.rejects(ask(), err => err.kind === 'timeout' && /No answer after/.test(err.message));
-        assert.ok(Date.now() - startedAt < 500, 'the deadline must end the wait');
+        assert.equal(model.answered, answeredBefore, 'the deadline, not the model, must end the wait');
         API_TIMEOUT_MS.aiReview = realDeadline;
-        await sleep(500);   // the handler gives up on the model at its own budget
+        model.answerNow();
+        await settled();
     });
 
     await check('a run can be cancelled while the model is working', async () => {
-        Object.assign(TIMING, { heartbeatMs: 30, upstreamBudgetMs: 600 });
-        Object.assign(model, { delayMs: 5000 });
+        Object.assign(TIMING, { heartbeatMs: 30, upstreamBudgetMs: 30000 });
+        Object.assign(model, { delayMs: 30000 });
         const controller = new AbortController();
         setTimeout(() => controller.abort(), 100);
-        const startedAt = Date.now();
+        const answeredBefore = model.answered;
         await assert.rejects(ask({ signal: controller.signal }), err => err.kind === 'cancelled');
-        assert.ok(Date.now() - startedAt < 400, 'cancelling must end the wait at once');
+        assert.equal(model.answered, answeredBefore, 'cancelling must end the wait at once');
+        // The server was not told: it is still waiting for the model.
+        assert.equal(model.waiting.size, 1);
+        model.answerNow();
+        await settled();
         // Cancelled before it is sent: nothing is requested at all.
         const gone = new AbortController();
         gone.abort();
         await assert.rejects(ask({ signal: gone.signal }), err => err.kind === 'cancelled');
-        await sleep(550);
+        assert.equal(model.waiting.size, 0);
     });
 
     Object.assign(TIMING, realTiming);
