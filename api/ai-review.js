@@ -69,7 +69,17 @@ const USER_NOTES_MAX_CHARS = 4000;    // free-text notes from the user
 // room for both. Cost per call is still bounded; volume is bounded by the rate
 // limiter / Turnstile / BYO-key valve.
 const COMPLETION_MAX_TOKENS = 8000;
-const UPSTREAM_TIMEOUT_MS = 290000;  // see the AbortController note below
+// upstreamBudgetMs: how long the model is given, counted from the start of the
+// invocation. It sits just under the function's maxDuration in vercel.json
+// (300s, the Hobby ceiling with Fluid Compute) so the caller gets this handler's
+// own message rather than the platform's FUNCTION_INVOCATION_TIMEOUT. Large
+// contexts (e.g. ERBB2 at ~219k tokens) on reasoning models run well past 60s.
+// heartbeatMs: how long the model may work before the response is started, and
+// how often a byte is sent after that — see keepConnectionAlive().
+// The page waits a little longer than maxDuration (API_TIMEOUT_MS.aiReview in
+// script.js), so change the three together. Exported for the tests, which
+// shorten both.
+const TIMING = { upstreamBudgetMs: 290000, heartbeatMs: 15000 };
 const MAX_BODY_BYTES = 4 * 1024 * 1024; // ~4 MB, just under Vercel's request-body ceiling
 const ALLOWED_MODELS = new Set([
     'openai/gpt-6-luna',
@@ -165,7 +175,84 @@ function parseModel(value) {
     return ALLOWED_MODELS.has(model) ? model : DEFAULT_MODEL;
 }
 
+// What OpenRouter said went wrong, as one line of text. `error` is its error
+// object ({ code, message, metadata }) where the body had one.
+function upstreamErrorDetail(error, text, status) {
+    if (error && typeof error === 'object') {
+        const message = typeof error.message === 'string' && error.message.trim() ? error.message.trim() : 'OpenRouter reported an error';
+        return error.code ? `${message} (code ${error.code})` : message;
+    }
+    if (typeof error === 'string' && error.trim()) return error.trim();
+    return text.slice(0, 500) || `OpenRouter returned ${status}`;
+}
+
+// Why the wait for the model ended without an answer, in words for the reader.
+// Node's fetch reports a connection that broke as TypeError "fetch failed"
+// (before the headers) or "terminated" (while the body was being read), with the
+// reason on `cause`; shown bare, neither says what happened or how long it took.
+function upstreamFailureMessage(err, elapsedMs) {
+    if (err?.name === 'AbortError') {
+        return `The model was still working when this site's time limit for a review (${Math.round(TIMING.upstreamBudgetMs / 1000)} seconds) ran out. Try a faster model or a variant with less supporting data, or use "Copy prompt" to run the review in your own LLM.`;
+    }
+    if (err instanceof TypeError && /^(fetch failed|terminated)$/i.test(err.message || '')) {
+        const cause = err.cause?.code || err.cause?.message || '';
+        return `The connection to OpenRouter was lost after ${Math.round(elapsedMs / 1000)} seconds, before the model's answer arrived${cause ? ` (${cause})` : ''}. Try again, or pick a different model.`;
+    }
+    return err?.message || 'AI review failed';
+}
+
+/*
+ * A review can take minutes, and a connection that carries nothing for about a
+ * minute is liable to be dropped on the way: proxies commonly close one after
+ * 60s, and WebKit has a history of doing so itself (its bugs 163814, 54755).
+ * So once the model has been working for TIMING.heartbeatMs the response is
+ * started (status 200 and the headers) and one newline is written every
+ * heartbeatMs until the result is ready. JSON may be preceded by whitespace, so
+ * the body is still one JSON document and a page that knows nothing of this
+ * reads it as before.
+ *
+ * The price: a status is final once sent, so an outcome that arrives after the
+ * first heartbeat cannot change it. A failure is then a 200 whose body is
+ * { error, detail }, which the page has always treated as a failure, and it is
+ * logged here because the status in the platform's logs no longer shows it.
+ * (OpenRouter does the same on its side: 200 as soon as a provider accepts the
+ * request, later failures in the body.) Whatever is decided before the first
+ * heartbeat keeps its own status code.
+ *
+ * Returns send(status, body), which must be called exactly once.
+ */
+function keepConnectionAlive(res) {
+    let started = false;
+    const timer = setInterval(() => {
+        try {
+            if (!started) {
+                started = true;
+                res.statusCode = 200;
+                res.setHeader('Content-Type', 'application/json; charset=utf-8');
+                // Ask whatever sits in between not to hold the heartbeats back
+                // in order to compress or buffer them.
+                res.setHeader('Cache-Control', 'no-store, no-transform');
+                res.setHeader('X-Accel-Buffering', 'no');
+            }
+            res.write('\n');
+        } catch (err) {
+            // A heartbeat that cannot be written is not worth the review: stop
+            // sending them and let the result go out on its own.
+            clearInterval(timer);
+            console.warn('[ai-review] heartbeat failed:', err?.message);
+        }
+    }, TIMING.heartbeatMs);
+    return (status, body) => {
+        clearInterval(timer);
+        if (!started) return res.status(status).json(body);
+        if (status >= 400) console.warn(`[ai-review] ${status} reported in a 200 body: ${body?.error || ''}`);
+        res.end(JSON.stringify(body));
+        return res;
+    };
+}
+
 export default async function handler(req, res) {
+    const startedAt = Date.now();
     res.setHeader('Access-Control-Allow-Origin', '*');
     res.setHeader('Access-Control-Allow-Methods', 'POST,OPTIONS');
     res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
@@ -250,12 +337,13 @@ export default async function handler(req, res) {
         }
     }
 
-    // Abort just under the function's maxDuration in vercel.json (300s, the
-    // Hobby ceiling with Fluid Compute) so the caller gets this handler's own
-    // error rather than a platform FUNCTION_INVOCATION_TIMEOUT. Large contexts
-    // (e.g. ERBB2 at ~219k tokens) on reasoning models can run well past 60s.
+    // From here on the wait is for the model: keep the connection alive, and
+    // stop waiting when the budget runs out (see TIMING). The budget is counted
+    // from the start of the invocation, as the platform's own limit is, so slow
+    // verification above cannot push the abort past it.
+    const send = keepConnectionAlive(res);
     const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
+    const timer = setTimeout(() => controller.abort(), Math.max(0, TIMING.upstreamBudgetMs - (Date.now() - startedAt)));
 
     try {
         const response = await fetch(OPENROUTER_API_URL, {
@@ -283,9 +371,14 @@ export default async function handler(req, res) {
         let data;
         try { data = JSON.parse(text); } catch { data = { raw: text }; }
 
-        if (!response.ok) {
-            const detail = data?.error?.message || data?.error || text.slice(0, 500) || `OpenRouter returned ${response.status}`;
-            return res.status(502).json({ error: 'OpenRouter request failed', detail });
+        // OpenRouter answers 200 as soon as a provider accepts the request, so a
+        // failure after that point (a provider that times out or disconnects)
+        // arrives as an error in a 200 body, at the top level or on the choice.
+        // Read as a completion it has no content, which used to be reported as
+        // the model spending its budget on reasoning.
+        const upstreamError = data?.error || data?.choices?.[0]?.error;
+        if (!response.ok || upstreamError) {
+            return send(502, { error: 'OpenRouter request failed', detail: upstreamErrorDetail(upstreamError, text, response.status) });
         }
 
         const choice = data?.choices?.[0] || {};
@@ -298,13 +391,13 @@ export default async function handler(req, res) {
         // usually reasoning tokens eating the budget, not a bad prompt.
         const truncated = choice.finish_reason === 'length' || choice.native_finish_reason === 'length';
         if (truncated) {
-            return res.status(502).json({
+            return send(502, {
                 error: 'The model ran out of output tokens before finishing its response. Try a different model, or a gene/variant with less supplemental context.',
                 detail: `finish_reason=length, max_tokens=${COMPLETION_MAX_TOKENS}`
             });
         }
         if (!content.trim()) {
-            return res.status(502).json({
+            return send(502, {
                 error: 'The model returned an empty response. This usually means it spent its whole token budget on internal reasoning. Try a different model.'
             });
         }
@@ -328,17 +421,17 @@ export default async function handler(req, res) {
             }
         }
 
-        return res.status(200).json({
+        return send(200, {
             model, review: normalizeReview(review, context), usage: data.usage || null, used_user_key: usingUserKey, ...contextOmissions
         });
     } catch (err) {
-        const message = err?.name === 'AbortError' ? 'OpenRouter request timed out' : (err.message || 'AI review failed');
-        return res.status(502).json({ error: message });
+        return send(502, { error: upstreamFailureMessage(err, Date.now() - startedAt) });
     } finally {
         clearTimeout(timer);
     }
 }
 
-// Named export for the test suite (tests/ai-review-guard.test.js) — the
-// Vercel runtime reads only the default export above.
-export { parseUserKey };
+// Named exports for the test suite (tests/ai-review-guard.test.js,
+// tests/ai-review-response.test.js) — the Vercel runtime reads only the default
+// export above.
+export { parseUserKey, TIMING };
