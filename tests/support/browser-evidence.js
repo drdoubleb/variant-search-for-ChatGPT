@@ -203,6 +203,13 @@ export async function runEvidenceSmoke(newPage, base, check) {
                 await run.click();
                 await copy.click();
                 if (gated) assert.equal(requests.ai.length, 0, 'both buttons wait for the pending ClinVar request');
+                if (gated) {
+                    // A run says what it is waiting for, and can be stopped.
+                    const progress = ai.locator('.ai-review-progress');
+                    assert.match(await progress.getByRole('status').textContent(), /^Gathering FDA, trial, and annotation context/);
+                    assert.match(await progress.locator('.ai-review-progress-clock').textContent(), /^\d+:\d\d$/);
+                    assert.ok(await progress.getByRole('button', { name: 'Cancel', exact: true }).isVisible());
+                }
 
                 if (scenario === 'superseded') {
                     const map = page.locator('#geneMap');
@@ -257,6 +264,11 @@ export async function runEvidenceSmoke(newPage, base, check) {
                         && marker > band.left && marker < band.right;
                 }));
                 check('AI review: the oncogenicity table and point scale are drawn from the endpoint\'s scoring', true);
+                // The finished run replaces its progress box, and says what it took.
+                assert.equal(await ai.locator('.ai-review-progress').count(), 0);
+                assert.match(await ai.locator('.ai-review-run-note').textContent(), /^openai\/gpt-6-luna answered in \d+ s\.$/);
+                assert.ok(await run.isEnabled());
+                check('AI review: a run shows what it waits for, and a finished one what it took', true);
                 const prompts = [await copiedPrompt.inputValue(), modelPrompts.at(-1)];
                 for (const prompt of prompts) {
                     pageEvidence(promptContext(prompt), { citationFailure });

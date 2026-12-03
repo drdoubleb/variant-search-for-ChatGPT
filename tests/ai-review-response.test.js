@@ -9,10 +9,16 @@
  * answer under the old 3000 cap, so the JSON stopped mid-array (or came back empty
  * when reasoning consumed all of it).
  *
+ * The second half covers the wait itself: a review that takes longer than
+ * TIMING.heartbeatMs has its response started and kept alive with whitespace,
+ * so the status can no longer carry the outcome and a failure travels in the
+ * body; and a wait that ends without an answer (this site's time limit, a
+ * broken connection, an error OpenRouter reports inside a 200) says which.
+ *
  * Run with: node tests/ai-review-response.test.js
  */
 
-import handler from '../api/ai-review.js';
+import handler, { TIMING } from '../api/ai-review.js';
 
 let passed = 0;
 let failed = 0;
@@ -20,12 +26,15 @@ function check(name, cond) {
     if (cond) { passed++; } else { failed++; console.error(`FAIL: ${name}`); }
 }
 
+// `code`/`body` record the helpers Vercel adds (res.status().json()); `statusCode`,
+// `writes` and `ended` record the plain Node response the keep-alive path uses.
 const mkRes = () => ({
-    code: 0, body: null, headers: {},
+    code: 0, body: null, headers: {}, statusCode: 0, writes: [], ended: null,
     setHeader(k, v) { this.headers[k] = v; },
     status(c) { this.code = c; return this; },
     json(b) { this.body = b; return this; },
-    end() { return this; }
+    write(chunk) { this.writes.push(String(chunk)); return true; },
+    end(chunk) { this.ended = chunk === undefined ? '' : String(chunk); return this; }
 });
 
 // BYO-key so the call skips Turnstile and the rate limiter.
@@ -116,6 +125,123 @@ one.clinical_significance.evidence_level = 'D';
 const incompatible = await callWith(wrapped(one), 'Example tumor');
 check('incompatible tier and evidence level stay unassigned', incompatible.body.review.clinical_significance.status === 'insufficient_evidence'
     && incompatible.body.review.clinical_significance.tier === null);
+
+// ── An error OpenRouter reports inside a 200 ────────────────────────────────
+// It answers 200 once a provider accepts the request, so a provider that then
+// times out or disconnects is an error in the body. Read as a completion that
+// has no content, and so it used to be blamed on the model's reasoning budget.
+const bodyError = await callWith({ error: { code: 504, message: 'The provider did not respond within the allowed time.' } });
+check('an error in a 200 body returns 502', bodyError.code === 502);
+check('an error in a 200 body is reported as OpenRouter failing', bodyError.body.error === 'OpenRouter request failed');
+check('an error in a 200 body keeps the provider message and code',
+    bodyError.body.detail === 'The provider did not respond within the allowed time. (code 504)');
+const choiceError = await callWith({ choices: [{ finish_reason: 'error', message: { content: '{"germline' }, error: { code: 502, message: 'Provider disconnected' } }] });
+check('an error on the choice is reported the same way', choiceError.code === 502
+    && choiceError.body.error === 'OpenRouter request failed' && choiceError.body.detail === 'Provider disconnected (code 502)');
+check('an error on the choice is not blamed on reasoning', !/internal reasoning|malformed/.test(JSON.stringify(choiceError.body)));
+
+// ── The wait for the model ──────────────────────────────────────────────────
+const sleep = ms => new Promise(resolve => setTimeout(resolve, ms));
+const realTiming = { ...TIMING };
+
+// The model takes `delayMs`; the wait ends early if the handler stops waiting.
+async function callSlowly(delayMs, payload, timing, prepare = () => {}) {
+    const realFetch = global.fetch;
+    const realWarn = console.warn;
+    const warnings = [];
+    console.warn = (...args) => warnings.push(args.join(' '));
+    Object.assign(TIMING, timing);
+    global.fetch = (url, { signal }) => new Promise((resolve, reject) => {
+        const answer = setTimeout(() => resolve({ ok: true, status: 200, text: async () => JSON.stringify(payload) }), delayMs);
+        signal.addEventListener('abort', () => {
+            clearTimeout(answer);
+            reject(new DOMException('This operation was aborted', 'AbortError'));
+        });
+    });
+    try {
+        const res = mkRes();
+        prepare(res);
+        const req = mkReq();
+        req.body.context.tumor_type = 'Example tumor';
+        await handler(req, res);
+        res.warnings = warnings;
+        return res;
+    } finally {
+        global.fetch = realFetch;
+        console.warn = realWarn;
+        Object.assign(TIMING, realTiming);
+    }
+}
+// What the client reads: the heartbeats, then whatever the response ended with.
+const streamedBody = res => JSON.parse(res.writes.join('') + res.ended);
+
+// A review that outlasts the heartbeat interval: the response is started and
+// kept alive, and the review follows as the end of the same JSON document.
+const slow = await callSlowly(400, wrapped(mockReview), { heartbeatMs: 20 });
+check('a slow review starts its response with status 200', slow.statusCode === 200 && slow.code === 0);
+check('a slow review is kept alive with whitespace only', slow.writes.length >= 3 && slow.writes.every(chunk => chunk === '\n'));
+check('a slow review declares JSON and asks not to be buffered',
+    /^application\/json/.test(slow.headers['Content-Type']) && /no-transform/.test(slow.headers['Cache-Control']));
+check('a slow review is delivered after the heartbeats, as one JSON document',
+    slow.body === null && streamedBody(slow).review.somatic_oncogenicity.classification === 'Likely oncogenic'
+    && streamedBody(slow).model === 'openai/gpt-6-luna');
+const beats = slow.writes.length;
+await sleep(90);
+check('the heartbeat stops once the review is sent', slow.writes.length === beats);
+
+// A failure that arrives after the first heartbeat cannot change the status any
+// more, so it is the body of the 200.
+const slowFailure = await callSlowly(80, { choices: [{ finish_reason: 'length', message: { content: CUTOFF } }] }, { heartbeatMs: 30 });
+check('a late failure cannot change the status', slowFailure.statusCode === 200 && slowFailure.code === 0);
+check('a late failure travels in the body', /ran out of output tokens/.test(streamedBody(slowFailure).error)
+    && /max_tokens=/.test(streamedBody(slowFailure).detail));
+// ...and is logged, since the status in the platform's logs no longer shows it.
+check('a late failure is logged', slowFailure.warnings.length === 1 && /502 reported in a 200 body: The model ran out/.test(slowFailure.warnings[0]));
+check('a late success is not logged', slow.warnings.length === 0);
+
+// A heartbeat that cannot be written is given up; the review is not.
+const noWrites = await callSlowly(110, wrapped(mockReview), { heartbeatMs: 30 }, (res) => {
+    res.write = () => { throw new Error('write after end'); };
+});
+check('a heartbeat that fails does not cost the review', streamedBody(noWrites).review.pathogenicity === 'Pathogenic');
+check('a heartbeat that fails is not tried again', noWrites.warnings.length === 1 && /heartbeat failed: write after end/.test(noWrites.warnings[0]));
+
+// A review that is back before the first heartbeat is sent the ordinary way.
+const quick = await callSlowly(20, wrapped(mockReview), { heartbeatMs: 500 });
+check('a quick review writes no heartbeat', quick.code === 200 && quick.writes.length === 0 && quick.ended === null
+    && quick.body.review.pathogenicity === 'Pathogenic');
+
+// The model is still working when this site's budget for it runs out.
+const overBudget = await callSlowly(5000, wrapped(mockReview), { heartbeatMs: 30, upstreamBudgetMs: 100 });
+check('a model over budget is stopped at the budget', overBudget.statusCode === 200 && overBudget.writes.length >= 1);
+check('a model over budget is reported as this site\'s time limit', /time limit for a review \(\d+ seconds\) ran out/.test(streamedBody(overBudget).error)
+    && /faster model/.test(streamedBody(overBudget).error));
+const overBudgetQuick = await callSlowly(5000, wrapped(mockReview), { heartbeatMs: 5000, upstreamBudgetMs: 40 });
+check('a time limit reached before the first heartbeat is a 502', overBudgetQuick.code === 502
+    && /time limit for a review/.test(overBudgetQuick.body.error) && overBudgetQuick.writes.length === 0);
+
+// The connection to OpenRouter breaks: Node reports "fetch failed" before the
+// headers and "terminated" in the body, with the reason on `cause`.
+async function callFailing(error) {
+    const realFetch = global.fetch;
+    global.fetch = async () => { throw error; };
+    try {
+        const res = mkRes();
+        await handler(mkReq(), res);
+        return res;
+    } finally {
+        global.fetch = realFetch;
+    }
+}
+const dropped = await callFailing(new TypeError('terminated', { cause: Object.assign(new Error('other side closed'), { code: 'UND_ERR_SOCKET' }) }));
+check('a dropped connection returns 502', dropped.code === 502);
+check('a dropped connection says what happened, when and why',
+    /connection to OpenRouter was lost after \d+ seconds.*\(UND_ERR_SOCKET\)/.test(dropped.body.error));
+const unreachable = await callFailing(new TypeError('fetch failed'));
+check('a failed connection without a cause is still explained', /connection to OpenRouter was lost/.test(unreachable.body.error)
+    && !/\(\)/.test(unreachable.body.error));
+const other = await callFailing(new Error('Something else'));
+check('any other failure keeps its own message', other.code === 502 && other.body.error === 'Something else');
 
 console.log(`\nAI-review response tests: ${passed} passed, ${failed} failed`);
 if (failed > 0) process.exit(1);

@@ -165,7 +165,12 @@ export async function runLookup(cassette, {
         URL, URLSearchParams, AbortController, performance, structuredClone,
         // Timeouts and retry back-offs collapse to a few milliseconds.
         setTimeout(fn, ms, ...args) { const timer = setTimeout(fn, Math.min(ms, timerCap), ...args); timers.push(timer); return timer; },
-        clearTimeout
+        clearTimeout,
+        // A repeating timer is a clock, not a wait (the AI review's elapsed
+        // time), so it keeps its pace. It must not hold the test process open
+        // when a test leaves the page while one is running.
+        setInterval(fn, ms, ...args) { const timer = setInterval(fn, ms, ...args); timer.unref(); timers.push(timer); return timer; },
+        clearInterval
     });
     try {
         vm.runInContext(script, context);

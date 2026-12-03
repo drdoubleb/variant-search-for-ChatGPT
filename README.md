@@ -1347,11 +1347,44 @@ Copy-the-prompt mode carries the same criteria and asks for the codes, strengths
 
 The proxy protects the owner's `OPENROUTER_API_KEY` from being drained by anonymous callers. Every layer is **graceful** — it stays off until its environment variables are set, so the site keeps working before you provision anything:
 
-- **Function duration:** `vercel.json` sets `maxDuration` 300s for `api/ai-review.js` (the Hobby-plan ceiling with Fluid Compute enabled) and the handler aborts the OpenRouter call at 290s, so slow models on large contexts return this handler's own error rather than a platform timeout.
+- **Function duration:** `vercel.json` sets `maxDuration` 300s for `api/ai-review.js` (the Hobby-plan ceiling with Fluid Compute enabled) and the handler stops waiting for the model at 290s, so slow models on large contexts return this handler's own error rather than a platform timeout. See [How long a review may take](#how-long-a-review-may-take).
 - **Per-request caps (always on):** the completion is capped at `max_tokens` 8000, the serialized context is capped at 1,500,000 characters, user notes to 4,000 chars, and request bodies over ~4 MB (just under Vercel's serverless request-body ceiling) are rejected with `413`. These bound the cost of any single call. The context clamp is generous because rich genes assemble very large payloads (e.g. HER2/ERBB2 amplification ≈ 957 KB, almost all openFDA label text). To keep such payloads under the ceiling, the frontend caps the openFDA **record count** (first 40) for the AI query while keeping each record's **full** `indications_and_usage` text; when records are dropped, an `openfda_records_truncated` note is added to the context so the model knows the list was capped. If the serialized context still exceeds the cap, the proxy first removes whole openFDA label records and reports the number omitted. It returns a size error if the remaining context is too large to include intact. Large contexts may still exceed some models' windows.
 - **Origin allowlist:** browser requests are restricted to the live site plus test hosts. Defaults: `https://drdoubleb.com`, `https://www.drdoubleb.com`, `https://variant-search-for-chat-gpt.vercel.app`, and this project's own previews (`variant-search-for-chat-gpt-*.vercel.app`) — a bare `*.vercel.app` was previously allowed, which admitted *anyone's* Vercel deployment. Override with `AI_ALLOWED_ORIGINS` (comma-separated; entries may embed `*` wildcards that match within one DNS label; a bare `*` disables the check). Requests with no `Origin` header (curl, server-to-server) are allowed through to the other layers.
 - **Cloudflare Turnstile:** set `TURNSTILE_SECRET_KEY` to require a bot-challenge token (`turnstile_token` in the body) on owner-key requests. Unset → skipped.
 - **Rate limiting (Upstash Redis):** set `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` to enable per-IP and a global daily circuit breaker. Defaults: `AI_RL_IP_PER_MIN` 12, `AI_RL_IP_PER_DAY` 120, `AI_RL_GLOBAL_PER_DAY` 1500. On limit, returns `429` (per-IP) or `503` (global daily) with a `Retry-After` header. Unset → skipped.
+
+### How long a review may take
+
+A review waits on a language model, and a reasoning model reading a large context can need minutes. Three limits bound that wait, and they have to stay in this order:
+
+| Limit | Value | Where |
+| --- | --- | --- |
+| The model's budget: how long the handler waits for OpenRouter, counted from the start of the invocation | 290 s | `TIMING.upstreamBudgetMs` in `api/ai-review.js` |
+| The function's limit: when Vercel stops the function (the Hobby ceiling with Fluid Compute; 800 s on Pro) | 300 s | `maxDuration` in `vercel.json` |
+| The page's deadline: how long the browser waits for the whole response | 330 s | `API_TIMEOUT_MS.aiReview` in `script.js` |
+
+The page's deadline used to be 60 s while the other two were raised to 290 s and 300 s. Every review that needed longer than a minute therefore ended as `Request timed out after 60000ms`. That message came from the page's own timer and not from Vercel, and the server went on to finish the review, and to pay for it, with nobody waiting for the answer. `tests/ai-review-request.test.js` now checks the three against each other, so one cannot be changed without the others.
+
+**Keeping the connection alive.** A connection that carries nothing for about a minute is liable to be dropped along the way: proxies commonly close one after 60 s, and WebKit has a history of doing so itself (WebKit bugs [163814](https://bugs.webkit.org/show_bug.cgi?id=163814) and [54755](https://bugs.webkit.org/show_bug.cgi?id=54755)). So when the model has been working for 15 s (`TIMING.heartbeatMs`), the handler starts the response, with status 200 and the headers, and writes one newline every 15 s until the result is ready. JSON may be preceded by whitespace, so the body is still a single JSON document.
+
+Two things follow from starting the response early:
+
+- **A status code is final once sent.** An outcome that arrives after the first heartbeat cannot change it, so a failure is then a `200` whose body is `{ "error": …, "detail": … }`. The page reads the outcome from the body (it always treated a body with `error` as a failure), and the handler logs `[ai-review] 502 reported in a 200 body: …`, because the status in Vercel's logs no longer shows such a failure. Anything decided before the first heartbeat keeps its own status code. OpenRouter works the same way: it answers `200` as soon as a provider accepts the request and reports a later failure in the body, which the handler now reads as a failure (it used to come out as "the model returned an empty response").
+- **The headers arrive long before the review.** The page's deadline therefore covers the body as well. `fetchAiReview()` keeps its own timer instead of using `fetchWithTimeout()`, whose timer stops when the headers arrive. A copy of the page from before this change, which still has the 60 s timer, stops timing out for the same reason once the heartbeat reaches it: its timer ends at the first one.
+
+**What the reader sees.** While a review runs, the card shows what it is waiting for, a clock, and a Cancel button. Under a finished review one line says how long the model took and how many tokens it read and wrote (`usage` from OpenRouter), since the size of the context and the amount of reasoning are what decide the duration. Each way of not getting an answer has its own message:
+
+| What happened | Message |
+| --- | --- |
+| The model was still working at 290 s | this site's time limit for a review ran out — try a faster model, less supporting data, or "Copy prompt" |
+| The connection between the server and OpenRouter broke | the connection to OpenRouter was lost after N seconds, with Node's reason code |
+| OpenRouter reported an error inside a `200` | OpenRouter request failed, with the provider's message and code |
+| The connection between the page and the server broke | the connection to the review service was lost after N s |
+| Nothing came back in 330 s | no answer; the connection was probably lost |
+
+**Cancel stops the wait, not the model.** The handler does not learn that the reader has gone, so it waits for the completion as before and the run is billed like any other; the card says so when a run is cancelled after it was sent. Making Cancel stop the charge would take two things: `"supportsCancellation": true` for the function in `vercel.json`, so that the handler is told, and a streamed request to OpenRouter (`stream: true`), the only kind it documents as stopping, bill included, when the connection is aborted, and then only for the providers that support it. Neither is done here.
+
+**If a review still takes too long,** the time goes to the model and not to this site: the cures are a faster model, a smaller context, or less reasoning (OpenRouter's `reasoning.effort` request field, which this proxy does not set, so each model uses its own default).
 
 ### Why AI reviews fail, and the token budget
 

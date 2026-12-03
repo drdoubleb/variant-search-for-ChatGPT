@@ -174,7 +174,15 @@ const API_TIMEOUT_MS = {
     gnomadV4: 10000,
     clinicalTrials: 20000,
     spliceai: 25000,
-    aiReview: 60000,
+    // The AI review waits on a language model. The server gives the model 290 s
+    // and answers by 300 s at the latest (TIMING in api/ai-review.js,
+    // maxDuration in vercel.json), so the page waits a little longer than that:
+    // what reaches the reader is then the server's own answer or its own error.
+    // This was 60 s, which gave up on every review that needed longer while the
+    // server went on working on it.
+    aiReview: 330000,
+    // "Copy prompt" calls no model: it waits only for the assembled prompt.
+    aiReviewPrompt: 60000,
     cbioportal: 15000,
     clingen: 10000,
     dgidb: 12000,
@@ -8034,6 +8042,43 @@ const OPENROUTER_MODEL_OPTIONS = [
     'nvidia/nemotron-3-super-120b-a12b:free'
 ];
 
+// A failed review request, with `kind` saying which way it failed: 'cancelled'
+// (the reader stopped it), 'timeout' (the page's own deadline), 'network' (the
+// connection broke) or 'server' (the server answered, and the answer is not a
+// review).
+function aiReviewError(kind, message) {
+    const err = new Error(message);
+    err.kind = kind;
+    return err;
+}
+
+// "1:05" for the running clock; "65 s" / "1 min 5 s" in a sentence.
+function aiReviewClock(ms) {
+    const total = Math.max(0, Math.floor(ms / 1000));
+    return `${Math.floor(total / 60)}:${String(total % 60).padStart(2, '0')}`;
+}
+function aiReviewDuration(ms) {
+    const total = Math.max(0, Math.round(ms / 1000));
+    if (total < 60) return `${total} s`;
+    const seconds = total % 60;
+    return seconds ? `${Math.floor(total / 60)} min ${seconds} s` : `${Math.floor(total / 60)} min`;
+}
+
+// The model's time limit on the server (TIMING.upstreamBudgetMs in
+// api/ai-review.js), for telling the reader how long a wait can be.
+const AI_REVIEW_SERVER_BUDGET_MS = 290000;
+const AI_REVIEW_SLOW_ADVICE = 'Try a faster model or a variant with less supporting data, or use "Copy prompt" to run the review in your own LLM.';
+
+/*
+ * Ask the server for a review. `extra.signal` cancels the request.
+ *
+ * This keeps its own deadline instead of going through fetchWithTimeout, whose
+ * deadline ends when the headers arrive. On a long review the server starts its
+ * response early and sends whitespace until the result is ready (see
+ * keepConnectionAlive in api/ai-review.js), so the headers can arrive minutes
+ * before the review, and the status can read 200 for a review that then fails:
+ * the outcome is whatever the body says.
+ */
 async function fetchAiReview(context, model, extra = {}) {
     const endpoint = getConfiguredApiEndpoint('AI_REVIEW_API_ENDPOINT', '/api/ai-review');
     const payload = { model, context };
@@ -8041,15 +8086,68 @@ async function fetchAiReview(context, model, extra = {}) {
     // omitted when empty so the backend uses the owner key / skips verification.
     if (extra.apiKey) payload.openrouter_api_key = extra.apiKey;
     if (extra.turnstileToken) payload.turnstile_token = extra.turnstileToken;
-    const res = await fetchWithTimeout(endpoint, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-    }, API_TIMEOUT_MS.aiReview);
-    const data = await res.json().catch(() => ({}));
-    if (!res.ok || data?.error) {
-        const detail = data?.detail ? `: ${data.detail}` : '';
-        throw new Error(`${data?.error || `AI review request failed (${res.status})`}${detail}`);
+
+    const timeoutMs = API_TIMEOUT_MS.aiReview;
+    const outer = extra.signal;
+    const controller = new AbortController();
+    let timedOut = false;
+    const timer = setTimeout(() => { timedOut = true; controller.abort(); }, timeoutMs);
+    const cancel = () => controller.abort();
+    if (outer) {
+        if (outer.aborted) controller.abort();
+        else outer.addEventListener('abort', cancel, { once: true });
+    }
+    const startedAt = Date.now();
+    let res;
+    let text;
+    try {
+        res = await fetch(endpoint, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(payload),
+            signal: controller.signal
+        });
+        text = await res.text();
+    } catch (err) {
+        if (outer && outer.aborted) throw aiReviewError('cancelled', 'The review was cancelled.');
+        if (timedOut) {
+            throw aiReviewError('timeout', `No answer after ${aiReviewDuration(timeoutMs)}. The server answers, or reports its own time limit, sooner than that, so the connection was probably lost. Run the review again.`);
+        }
+        const elapsedMs = Date.now() - startedAt;
+        const reason = err && err.message ? ` (${err.message})` : '';
+        if (elapsedMs < 2000) {
+            throw aiReviewError('network', `The review service could not be reached${reason}. Check the connection and run the review again.`);
+        }
+        // Where the page and the server are on different sites, the platform's
+        // own time-limit page carries no CORS header, so the browser reports
+        // it as a failed request, not as a 504.
+        if (elapsedMs >= AI_REVIEW_SERVER_BUDGET_MS) {
+            throw aiReviewError('network', `The connection closed after ${aiReviewDuration(elapsedMs)}, the server's time limit for a review, so the model did not finish in time. ${AI_REVIEW_SLOW_ADVICE}`);
+        }
+        throw aiReviewError('network', `The connection to the review service was lost after ${aiReviewDuration(elapsedMs)}${reason}. Run the review again.`);
+    } finally {
+        clearTimeout(timer);
+        if (outer) outer.removeEventListener('abort', cancel);
+    }
+
+    let data = null;
+    try { data = JSON.parse(text); } catch { /* an error page, or a response cut short */ }
+    if (data && typeof data === 'object' && data.error) {
+        throw aiReviewError('server', `${data.error}${data.detail ? `: ${data.detail}` : ''}`);
+    }
+    if (res.status === 504) {
+        // The platform's own page: the function was stopped at its time limit
+        // before the handler could report the model's timeout itself.
+        throw aiReviewError('server', `The server's time limit for a review ran out before the model finished. ${AI_REVIEW_SLOW_ADVICE}`);
+    }
+    if (!res.ok) throw aiReviewError('server', `AI review request failed (${res.status})`);
+    if (!data || typeof data !== 'object' || !data.review) {
+        // A response that was started and then ended with nothing in it: the
+        // function was stopped, or the connection was closed, part-way.
+        const elapsedMs = Date.now() - startedAt;
+        throw aiReviewError('server', elapsedMs >= AI_REVIEW_SERVER_BUDGET_MS
+            ? `The server's time limit for a review ran out before the model finished. ${AI_REVIEW_SLOW_ADVICE}`
+            : `The server ended its response after ${aiReviewDuration(elapsedMs)} without sending a review. Run the review again.`);
     }
     return data;
 }
@@ -8062,12 +8160,96 @@ async function fetchAiReviewPrompt(context, model) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ model, context, mode: 'prompt' })
-    }, API_TIMEOUT_MS.aiReview);
+    }, API_TIMEOUT_MS.aiReviewPrompt);
     const data = await res.json().catch(() => ({}));
     if (!res.ok || data?.error) {
         throw new Error(data?.error || `Prompt request failed (${res.status})`);
     }
     return data.prompt || '';
+}
+
+/*
+ * What a running review shows in `targetEl`: what it is waiting for, a clock,
+ * and a button to stop it. Returns the run's handle:
+ *   signal          aborted when the reader cancels, or when another search has
+ *                   replaced this one and nothing is waiting for the answer
+ *   waitingFor(m)   the context is gathered: from now on the wait is for model m
+ *   elapsedMs()     how long the run has taken so far
+ *   requestMs()     how long the model has been given (0 before waitingFor)
+ *   stop()          the run is over: stop the clock
+ */
+function showAiReviewProgress(targetEl, gatheringText, isCurrentSearch = () => true) {
+    const controller = new AbortController();
+    const startedAt = Date.now();
+    let requestStartedAt = null;
+
+    targetEl.innerHTML = '';
+    const box = document.createElement('div');
+    box.className = 'ai-review-loading ai-review-progress';
+    const text = document.createElement('div');
+    text.className = 'ai-review-progress-text';
+    // Announced when it changes. The clock sits outside it, or a screen reader
+    // would read out every second.
+    const status = document.createElement('div');
+    status.setAttribute('role', 'status');
+    status.textContent = gatheringText;
+    const note = document.createElement('div');
+    note.className = 'ai-review-progress-note';
+    note.hidden = true;
+    text.append(status, note);
+    const clock = document.createElement('div');
+    clock.className = 'ai-review-progress-clock';
+    clock.textContent = aiReviewClock(0);
+    const cancelButton = document.createElement('button');
+    cancelButton.type = 'button';
+    cancelButton.className = 'ai-review-cancel-btn';
+    cancelButton.textContent = 'Cancel';
+    cancelButton.addEventListener('click', () => {
+        cancelButton.disabled = true;
+        controller.abort();
+    });
+    // The clock and the button stay together when the box wraps on a phone.
+    const actions = document.createElement('div');
+    actions.className = 'ai-review-progress-actions';
+    actions.append(clock, cancelButton);
+    box.append(text, actions);
+    targetEl.appendChild(box);
+
+    const ticker = setInterval(() => {
+        if (!isCurrentSearch()) {
+            controller.abort();
+            return;
+        }
+        clock.textContent = aiReviewClock(Date.now() - startedAt);
+    }, 1000);
+
+    return {
+        signal: controller.signal,
+        waitingFor(model) {
+            requestStartedAt = Date.now();
+            status.textContent = `Waiting for ${model}…`;
+            note.textContent = `A reasoning model working through a lot of supporting data can take several minutes. The server gives it up to ${aiReviewDuration(AI_REVIEW_SERVER_BUDGET_MS)}.`;
+            note.hidden = false;
+        },
+        elapsedMs: () => Date.now() - startedAt,
+        requestMs: () => (requestStartedAt === null ? 0 : Date.now() - requestStartedAt),
+        stop: () => clearInterval(ticker)
+    };
+}
+
+// One line under a finished review: how long the model took and how much it
+// read and wrote, which is what decides how long a review takes. `usage` is
+// OpenRouter's usage object, passed on by the server; any part of it may be
+// missing.
+function aiReviewRunSummary({ model, requestMs, usage }) {
+    const count = value => (Number.isFinite(value) && value >= 0 ? Math.round(value).toLocaleString('en-US') : '');
+    const parts = [`${model || 'The model'} answered in ${aiReviewDuration(requestMs)}`];
+    const read = count(usage?.prompt_tokens);
+    const written = count(usage?.completion_tokens);
+    const reasoning = count(usage?.completion_tokens_details?.reasoning_tokens);
+    if (read) parts.push(`${read} tokens read`);
+    if (written) parts.push(`${written} written${reasoning && reasoning !== '0' ? ` (${reasoning} of them reasoning)` : ''}`);
+    return `${parts.join(' · ')}.`;
 }
 
 // sessionStorage helpers for the optional BYO OpenRouter key. Stored only for the
@@ -8299,7 +8481,14 @@ function createAiReviewCard({ container, idSuffix, introText, loadingText, build
         runButton.disabled = true;
         const previousText = runButton.textContent;
         runButton.textContent = 'Running…';
-        aiOutput.innerHTML = `<div class="ai-review-loading">${loadingText}</div>`;
+        const run = showAiReviewProgress(aiOutput, loadingText, isCurrentSearch);
+        // Rejects when the run is cancelled, so that a wait that cannot itself
+        // be interrupted (gathering the context) still ends at once.
+        const cancelled = new Promise((_, reject) => {
+            run.signal.addEventListener('abort', () => reject(aiReviewError('cancelled', 'The review was cancelled.')), { once: true });
+        });
+        cancelled.catch(() => {});
+        let tokenSent = false;
         try {
             const userKey = (keyInput.value || '').trim();
             persistKey();
@@ -8310,32 +8499,53 @@ function createAiReviewCard({ container, idSuffix, introText, loadingText, build
                 turnstileToken = currentTurnstileToken;
                 if (!turnstileToken) throw new Error('Please complete the verification challenge above, then run again.');
             }
-            const aiContext = await buildContext((notesInput.value || '').trim());
+            const aiContext = await Promise.race([buildContext((notesInput.value || '').trim()), cancelled]);
             if (!isCurrentSearch()) return;
             aiContextPre.textContent = JSON.stringify(aiContext, null, 2);
             aiContextInspectorSummary.textContent = 'Context sent to AI';
-            const data = await fetchAiReview(aiContext, modelSelect.value, {
+            const model = modelSelect.value;
+            run.waitingFor(model);
+            tokenSent = Boolean(turnstileToken);
+            const data = await fetchAiReview(aiContext, model, {
                 apiKey: userKey || undefined,
-                turnstileToken: turnstileToken || undefined
+                turnstileToken: turnstileToken || undefined,
+                signal: run.signal
             });
             if (!isCurrentSearch()) return;
+            const requestMs = run.requestMs();
             renderAiReview(data.review, aiOutput);
             for (const omission of data.context_omissions || []) {
                 appendEvidenceText(aiOutput, `Prompt size limit reached. The review omitted ${omission.records_omitted} openFDA label records.`);
             }
-            // Turnstile tokens are single-use; reset so a follow-up run gets a fresh one.
-            if (window.turnstile && turnstileWidgetId != null) {
-                try { window.turnstile.reset(turnstileWidgetId); } catch { /* ignore */ }
-                currentTurnstileToken = '';
-            }
+            const runNote = document.createElement('div');
+            runNote.className = 'ai-review-run-note';
+            runNote.textContent = aiReviewRunSummary({ model: data.model || model, requestMs, usage: data.usage });
+            aiOutput.appendChild(runNote);
         } catch (err) {
             if (!isCurrentSearch()) return;
             aiOutput.innerHTML = '';
             const errorEl = document.createElement('div');
-            errorEl.className = 'ai-review-error';
-            errorEl.textContent = `AI review unavailable: ${err.message}`;
+            if (err.kind === 'cancelled') {
+                // Stopping the wait does not stop the model: the server is
+                // not told that the reader has gone, so it waits for the
+                // completion as before and the run is billed like any other.
+                errorEl.className = 'ai-review-empty';
+                errorEl.textContent = run.requestMs()
+                    ? `Review cancelled after ${aiReviewDuration(run.elapsedMs())}. The request had already been sent, so the model may still complete it, and that run is still billed.`
+                    : 'Review cancelled.';
+            } else {
+                errorEl.className = 'ai-review-error';
+                errorEl.textContent = `AI review unavailable: ${err.message}`;
+            }
             aiOutput.appendChild(errorEl);
         } finally {
+            run.stop();
+            // Turnstile tokens are single-use, and the server spends one whether
+            // or not the review then succeeds: reset so the next run gets a fresh one.
+            if (tokenSent && window.turnstile && turnstileWidgetId != null) {
+                try { window.turnstile.reset(turnstileWidgetId); } catch { /* ignore */ }
+                currentTurnstileToken = '';
+            }
             runButton.disabled = false;
             runButton.textContent = previousText;
         }
@@ -15726,6 +15936,9 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
         ONCOGENICITY_TABLE_CRITERIA, ONCOGENICITY_SCALE_BANDS,
         oncogenicityPointsText, oncogenicityPointsLabel, oncogenicityScalePosition, oncogenicityBandFor,
         oncogenicityDisagreementText, buildOncogenicityEvidence, renderAiReview,
+        // AI review: the request, its deadline, and what a run reports
+        fetchAiReview, aiReviewClock, aiReviewDuration, aiReviewRunSummary,
+        showAiReviewProgress, AI_REVIEW_SERVER_BUDGET_MS,
         // openFDA label filtering
         findOpenFdaNegationSpans, openFdaGeneOnlyInNegativeContext,
         openFdaSynonymsFor, openFdaWordSpans, openFdaGeneAppearsAsWord,

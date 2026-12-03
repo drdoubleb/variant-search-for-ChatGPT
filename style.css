@@ -1132,6 +1132,60 @@ footer a:hover {
     border: 1px solid #fecaca;
 }
 
+/* A running review: what it is waiting for, a clock, and Cancel (see
+   showAiReviewProgress in script.js). Built from divs: `.card .card-content
+   span` above turns every span in a card into a block. */
+.ai-review-progress {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.4rem 0.75rem;
+}
+.ai-review-progress-text {
+    flex: 1 1 14rem;
+    min-width: 0;
+}
+.ai-review-progress-note {
+    margin-top: 0.2rem;
+    font-size: 0.78rem;
+}
+.ai-review-progress-actions {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+}
+.ai-review-progress-clock {
+    color: #334155;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+}
+.ai-review-cancel-btn {
+    padding: 0.3rem 0.7rem;
+    border: 1px solid #cbd5e1;
+    border-radius: 4px;
+    background: #fff;
+    color: #334155;
+    cursor: pointer;
+    font: inherit;
+    font-size: 0.82rem;
+    font-weight: 600;
+}
+.ai-review-cancel-btn:hover {
+    background: #f1f5f9;
+}
+.ai-review-cancel-btn:disabled {
+    cursor: default;
+    opacity: 0.6;
+}
+
+/* Under a finished review: how long the model took and how much it read. */
+.ai-review-run-note {
+    margin-top: 0.75rem;
+    color: #6b7280;
+    font-size: 0.78rem;
+    line-height: 1.4;
+}
+
 .ai-review-assessments {
     display: grid;
     grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
