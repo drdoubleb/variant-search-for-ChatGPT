@@ -3,6 +3,24 @@
 <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <!--
+      Google tag (gtag.js): the "drdoubleb.com – all sites" GA4 property. It loads only on
+      drdoubleb.com hosts and the production Vercel host, so preview deployments and local
+      copies send nothing.
+    -->
+    <script>
+        if (/(^|\.)drdoubleb\.com$/.test(location.hostname) ||
+            location.hostname === 'variant-search-for-chat-gpt.vercel.app') {
+            var gaTag = document.createElement('script');
+            gaTag.async = true;
+            gaTag.src = 'https://www.googletagmanager.com/gtag/js?id=G-HSVTD5SR1R';
+            document.head.appendChild(gaTag);
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { dataLayer.push(arguments); };
+            gtag('js', new Date());
+            gtag('config', 'G-HSVTD5SR1R');
+        }
+    </script>
     <title>Variant Search (Beta)</title>
     <!-- Append a version query parameter to force browsers to reload the updated stylesheet -->
     <link rel="stylesheet" href="style.css?v=20261203-54c631cce2" />
