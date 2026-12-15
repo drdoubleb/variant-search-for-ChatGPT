@@ -403,6 +403,17 @@ summary:focus-visible,
     border-top: 0.52rem solid #b42343;
     transform: translateX(-50%);
 }
+.gene-map-junction {
+    background: repeating-linear-gradient(#b42343 0 4px, white 4px 7px);
+    box-shadow: 0 0 0 1px white;
+}
+.gene-map-junction::before {
+    width: 0.31rem;
+    height: 0.31rem;
+    border: 2px solid #b42343;
+    background: white;
+    transform: translateX(-50%) rotate(45deg);
+}
 .gene-map-inline-label,
 .gene-map-label-guide {
     position: absolute;

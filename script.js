@@ -1058,14 +1058,19 @@ function geneMapVariantLocus(transcript, genomic) {
     return genomic && chrom(genomic.chrom) === chrom(transcript.chrom) ? geneMapOverlap(transcript, genomic) : null;
 }
 
-function geneMapProteinSpan(transcript, genomic) {
-    const { protein, coding, strand } = transcript;
-    if (!protein || !geneMapVariantLocus(transcript, genomic)) return null;
+function geneMapTranslatedLength({ protein, coding }) {
+    if (!protein) return null;
     const codingLength = coding.reduce((length, exon) => length + exon.end - exon.start + 1, 0);
     const translatedLength = protein.length * 3;
     // Expanded Ensembl transcripts put the translation on genomic coordinates.
     // Project only complete CDS spans, allowing a terminal stop codon.
-    if (codingLength !== translatedLength && codingLength !== translatedLength + 3) return null;
+    return codingLength === translatedLength || codingLength === translatedLength + 3 ? translatedLength : null;
+}
+
+function geneMapProteinSpan(transcript, genomic) {
+    const { protein, coding, strand } = transcript;
+    const translatedLength = geneMapTranslatedLength(transcript);
+    if (!translatedLength || !geneMapVariantLocus(transcript, genomic)) return null;
     if (genomic.type === 'ins' && !coding.some(exon => exon.start <= genomic.start && exon.end >= genomic.end)) return null;
     let before = 0;
     let first = null;
@@ -1083,6 +1088,29 @@ function geneMapProteinSpan(transcript, genomic) {
         before += exon.end - exon.start + 1;
     }
     return first === null ? null : { start: first, end: last };
+}
+
+// All positions in one intron map to the same join in the spliced transcript.
+// Keep this separate from residue spans, which also drive domain overlap calls.
+function geneMapIntronJunction(transcript, genomic) {
+    const { coding, exons, strand } = transcript;
+    const translatedLength = geneMapTranslatedLength(transcript);
+    if (!translatedLength || !geneMapVariantLocus(transcript, genomic)) return null;
+    let bases = 0;
+    for (let i = 1; i < coding.length; i++) {
+        const previous = coding[i - 1];
+        bases += previous.end - previous.start + 1;
+        if (bases >= translatedLength) break;
+        const [left, right] = strand === -1 ? [coding[i], previous] : [previous, coding[i]];
+        if (genomic.start <= left.end || genomic.end >= right.start) continue;
+
+        const exon = exons.findIndex(e => geneMapOverlap(e, previous)) + 1;
+        const residues = Math.floor(bases / 3);
+        const location = bases % 3 === 0 ? `between amino acids ${residues} and ${residues + 1}`
+            : `within the codon for amino acid ${residues + 1}`;
+        return { fraction: bases / translatedLength, label: `Exons ${exon} and ${exon + 1} join ${location}` };
+    }
+    return null;
 }
 
 function geneMapDomains(features, length) {
@@ -1151,6 +1179,9 @@ function layoutGeneMapLabels(plot, labels) {
                 text.style.setProperty('--map-label-left', `${placement.left}px`);
                 text.style.setProperty('--map-label-row', placement.row);
                 guide.style.setProperty('--map-label-row', placement.row);
+            } else {
+                // Hidden labels can still widen the page after a resize.
+                text.style.removeProperty('--map-label-left');
             }
         });
     };
@@ -1163,7 +1194,7 @@ function layoutGeneMapLabels(plot, labels) {
     document.fonts?.ready.then(() => place(true));
 }
 
-function geneMapDiagram(parent, { bounds, blocks, marker, label, reverse = false, shadeMarker = true }) {
+function geneMapDiagram(parent, { bounds, blocks, marker, junction, label, reverse = false, shadeMarker = true }) {
     const plot = document.createElement('div');
     plot.className = 'gene-map-diagram';
     plot.setAttribute('role', 'img');
@@ -1204,6 +1235,11 @@ function geneMapDiagram(parent, { bounds, blocks, marker, label, reverse = false
     if (marker) {
         if (shadeMarker && marker.end > marker.start) segment('gene-map-affected-span', marker);
         segment('gene-map-pointer', marker);
+    } else if (junction) {
+        const pointer = document.createElement('span');
+        pointer.className = 'gene-map-pointer gene-map-junction';
+        pointer.style.left = `${100 * junction.fraction}%`;
+        plot.appendChild(pointer);
     }
     parent.appendChild(plot);
     layoutGeneMapLabels(plot, trackLabels);
@@ -1255,13 +1291,14 @@ function renderGeneMapExons(parent, transcript, genomic, markerLabel) {
     if (hasCoding) appendEvidenceText(track, 'Darker blocks show the coding sequence.', 'gene-map-note');
 }
 
-function renderGeneMapProtein(track, protein, domains, marker, position, showVariant) {
+function renderGeneMapProtein(track, protein, domains, { marker, junction, position, showVariant }) {
     geneMapDiagram(track, {
-        bounds: { start: 1, end: protein.length }, marker, blocks: domains,
+        bounds: { start: 1, end: protein.length }, marker, junction, blocks: domains,
         label: `${protein.length} amino acids, ${domains.length} annotated domains${position ? `. ${position}` : ''}`
     });
     geneMapAxis(track, '1 aa', `${protein.length.toLocaleString('en-US')} aa`);
-    if (showVariant && !marker) appendEvidenceText(track, 'Protein location unavailable for this variant.', 'gene-map-note');
+    if (junction) appendEvidenceText(track, 'The dashed line marks the exon junction. It does not predict a protein change.', 'gene-map-note');
+    else if (showVariant && !marker) appendEvidenceText(track, 'Protein location unavailable for this variant.', 'gene-map-note');
     if (!domains.length) return;
     const list = document.createElement('ul');
     list.className = 'gene-map-domains';
@@ -1312,14 +1349,17 @@ async function showGeneMap(panel, { gene, assembly, selected, genomic, markerLab
 
     const { protein } = transcript;
     const marker = geneMapProteinSpan(transcript, genomic);
-    const position = marker ? `${markerLabel} · ${marker.start === marker.end ? `residue ${marker.start}` : `residues ${marker.start}–${marker.end}`}` : '';
+    const junction = marker ? null : geneMapIntronJunction(transcript, genomic);
+    let position = '';
+    if (marker) position = `${markerLabel} · ${marker.start === marker.end ? `residue ${marker.start}` : `residues ${marker.start}–${marker.end}`}`;
+    if (junction) position = `Intronic ${genomic.type === 'region' ? 'region' : 'variant'} · ${junction.label}`;
     const track = geneMapTrack(panel, `Protein domains · ${[protein.id, protein.version].filter(Boolean).join('.')}`, position);
     const loading = appendEvidenceText(track, 'Loading Ensembl protein domains…', 'gene-map-note');
     const domains = await geneMapRequest(host, `overlap/translation/${protein.id}?feature=protein_feature`)
         .then(features => geneMapDomains(features, protein.length)).catch(() => null);
     if (!isCurrentSearch()) return;
     loading.remove();
-    renderGeneMapProtein(track, protein, domains || [], marker, position, Boolean(genomic));
+    renderGeneMapProtein(track, protein, domains || [], { marker, junction, position, showVariant: Boolean(genomic) });
     if (!domains?.length) appendEvidenceText(track, domains ? 'Ensembl lists no Pfam, SMART, or PROSITE domains for this protein.'
         : 'Ensembl protein domains unavailable.', 'gene-map-note');
 }
@@ -15928,7 +15968,7 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
         clinvarVariantsDescribed, resolveClinvarOtherName, otherNameOutcomeText, otherNameNote, CLINVAR_NAME_SEARCH_SIZE,
         referenceBaseRejection, transcriptsWithReferenceBase,
         buildCanonicalFromAnnotation, selectCanonicalTranscript, transcriptEffect,
-        geneMapTranscript, geneMapVariantLocus, geneMapProteinSpan, geneMapDomains, geneMapGeometry,
+        geneMapTranscript, geneMapVariantLocus, geneMapProteinSpan, geneMapIntronJunction, geneMapDomains, geneMapGeometry,
         // HTML/URL escaping
         escapeHtml, safeUrl,
         // AI review: ClinGen/CGC/VICC oncogenicity evidence table and scale
