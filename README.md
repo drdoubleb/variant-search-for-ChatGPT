@@ -974,7 +974,9 @@ The top of the results shows an Ensembl exon map in 5′ to 3′ transcript orde
 
 If the primary GRCh37 lookup fails, the map tries the Ensembl GRCh37 archive for the transcript and protein domains. The transcript label identifies the archive when it is used. [Ensembl GRCh37 archive](https://grch37-archive.rest.ensembl.org/)
 
-The protein track shows Pfam, SMART, and PROSITE domains for the mapped translation. The arrow on that track is projected through the transcript's coding exons, so an intronic or untranslated position appears on the genomic track alone. Inline exon and domain labels prioritize features at the query when space is tight. The legend below the track lists the annotated domains, residue ranges, and source links. The map loads alongside the existing results. [Ensembl protein features](https://rest.ensembl.org/documentation/info/overlap_translation)
+The protein track shows Pfam, SMART, and PROSITE domains for the mapped translation. A solid arrow marks residues mapped from coding exons. Inline exon and domain labels prioritize features at the query when space is tight. The legend below the track lists the annotated domains, residue ranges, and source links. The map loads alongside the existing results. [Ensembl protein features](https://rest.ensembl.org/documentation/info/overlap_translation)
+
+For a query entirely within an intron between coding exons, a dashed line and open diamond mark where the exons join. The label names the two flanking amino acids or, when the junction splits a codon, the amino acid that codon encodes. This marker shows the reference transcript's structure. It makes no prediction about splicing or protein changes and does not count as a domain overlap. Untranslated positions still appear on the genomic track alone.
 
 ## Upstream reliability and the lookup progress panel
 
