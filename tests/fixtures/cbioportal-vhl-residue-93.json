@@ -1,5 +1,5 @@
 {
- "_source": "cBioPortal public API (www.cbioportal.org/api), December 2026: every VHL mutation recorded at residues 92-94 in any study, a few other VHL rows from three of those studies, the studies and their molecular profiles, and the samples' CANCER_TYPE. Rows are trimmed to the fields below.",
+ "_source": "cBioPortal public API (www.cbioportal.org/api), December 2026: every VHL mutation recorded at residues 92-94 in any study, a few other VHL rows from three of those studies, the studies and their molecular profiles, the samples' CANCER_TYPE, and the four MSK-IMPACT gene panels cut down to a few genes of each kind of coverage. Rows are trimmed to the fields below.",
  "entrezGeneId": 7428,
  "studies": [
   {
@@ -2407,6 +2407,124 @@
    "studyId": "tmb_mskcc_2018",
    "clinicalAttributeId": "CANCER_TYPE",
    "value": "Renal Cell Carcinoma"
+  }
+ ],
+ "panels": [
+  {
+   "genePanelId": "IMPACT341",
+   "description": "Targeted (341 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT410",
+   "description": "Targeted (410 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT468",
+   "description": "Targeted (468 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 2969,
+     "hugoGeneSymbol": "GTF2I"
+    },
+    {
+     "entrezGeneId": 4913,
+     "hugoGeneSymbol": "NTHL1"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT505",
+   "description": "Targeted (505 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 26523,
+     "hugoGeneSymbol": "AGO1"
+    },
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 6314,
+     "hugoGeneSymbol": "ATXN7"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 4913,
+     "hugoGeneSymbol": "NTHL1"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
   }
  ]
 }

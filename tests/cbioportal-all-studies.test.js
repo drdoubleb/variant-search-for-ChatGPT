@@ -1,13 +1,18 @@
 /*
- * The Cancer Prevalence card's all-studies search (script.js): one protein
- * change looked for in every cBioPortal study that has mutation data.
+ * The Cancer Prevalence card (script.js): how common a change is in one
+ * cohort, and where it has been seen in every cBioPortal study that has
+ * mutation data.
  *
  * The card used to ask one cohort, MSK-IMPACT 2017, and say of VHL G93R only
  * "not seen in this cohort" — while two tumors of the China Pan-cancer study
- * carry it. The fixture is what cBioPortal's API answered for VHL in December
- * 2026: every mutation recorded at residues 92–94 in any study, a few other
- * VHL rows, the samples' tumor types, and the studies with their molecular
- * profiles (23 studies, 22 of them with mutation data).
+ * carry it. The cohort is now MSK-IMPACT 50K, whose tumors went through four
+ * versions of the panel: a gene's denominator is the tumors sequenced for it.
+ *
+ * The fixture is what cBioPortal's API answered in December 2026: every VHL
+ * mutation recorded at residues 92–94 in any study, a few other VHL rows, the
+ * samples' tumor types, the studies with their molecular profiles (23 studies,
+ * 22 of them with mutation data), and the four panels' gene lists cut down to
+ * a few genes of each kind of coverage.
  *
  * Run with: node tests/cbioportal-all-studies.test.js
  */
@@ -21,7 +26,8 @@ const {
     CBIOPORTAL_ALL_STUDIES, cbioportalCatalogFrom, planCbioportalRequests,
     newCbioportalTally, tallyCbioportalRows, summariseCbioportalTally,
     searchCbioportalAllStudies, countCbioportalCancerTypes, evenlySpaced,
-    cbioportalAllStudiesForAi, renderCbioportalAllStudies, createCbioportalCard
+    cbioportalAllStudiesForAi, renderCbioportalAllStudies, createCbioportalCard,
+    CBIOPORTAL_STUDY, cbioportalPanelGenesFrom, cbioportalProfiledSamples
 } = globalThis.__variantSearchHelpers;
 
 const fx = JSON.parse(readFileSync(new URL('./fixtures/cbioportal-vhl-residue-93.json', import.meta.url), 'utf8'));
@@ -136,12 +142,34 @@ everyProfileOnce(planCbioportalRequests(catalog, 1e9));
 assert.equal(planCbioportalRequests({ profiles: catalog.profiles.slice(0, 3), studies: new Map() }, 1e9).length, 3, 'never more requests than studies');
 assert.deepEqual(planCbioportalRequests({ profiles: [], studies: new Map() }, 100), []);
 
+// --- the cohort, and how many of its tumors were sequenced for a gene ---------
+
+assert.equal(CBIOPORTAL_STUDY.id, 'msk_impact_50k_2026');
+assert.equal(Object.values(CBIOPORTAL_STUDY.panels).reduce((sum, n) => sum + n, 0), CBIOPORTAL_STUDY.totalSamples,
+    'every tumor went through one version of the panel');
+{
+    // (These are the numbers cBioPortal itself gives as "profiled" for each gene.)
+    const panelGenes = cbioportalPanelGenesFrom(fx.panels);
+    const sequencedFor = entrez => cbioportalProfiledSamples(panelGenes, entrez);
+    assert.equal(sequencedFor(7428), 54331, 'VHL: on every version');
+    assert.equal(sequencedFor(29123), 51732, 'ANKRD11: from the 410-gene version on');
+    assert.equal(sequencedFor(4913), 42366, 'NTHL1: from the 468-gene version on');
+    assert.equal(sequencedFor(26523), 7817, 'AGO1: the 505-gene version only');
+    assert.equal(sequencedFor(2969), 34549, 'GTF2I: the 468-gene version only');
+    assert.equal(sequencedFor(7273), 0, 'TTN: on none');
+    // One version's gene list missing: the count cannot be given, and is not guessed.
+    assert.equal(cbioportalProfiledSamples(cbioportalPanelGenesFrom(fx.panels.slice(1)), 7428), null);
+    assert.equal(cbioportalProfiledSamples(cbioportalPanelGenesFrom(null), 7428), null);
+}
+
 // --- the search, against a stand-in for cBioPortal's API ---------------------
 
 const realFetch = globalThis.fetch;
 const realWarn = console.warn;
 // `totalCount`: the header of the count request (null: no header).
 // `down(request)`: true where the API answers 500.
+const GENES = { VHL: 7428, NTHL1: 4913, TTN: 7273 };
+const COHORT_ROWS = `molecular-profiles/${CBIOPORTAL_STUDY.profileId}/mutations/fetch`;
 function cbioportal({ totalCount = String(fx.mutations.length), down = () => false } = {}) {
     const asked = [];
     const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } });
@@ -155,16 +183,23 @@ function cbioportal({ totalCount = String(fx.mutations.length), down = () => fal
         asked.push(request);
         if (down(request)) return json({ message: 'Internal Server Error' }, 500);
         const { path, projection, body } = request;
-        if (path === 'genes/VHL') return json({ entrezGeneId: 7428, hugoGeneSymbol: 'VHL', type: 'protein-coding' });
+        const symbol = (path.match(/^genes\/(\w+)$/) || [])[1];
+        if (symbol) {
+            return GENES[symbol]
+                ? json({ entrezGeneId: GENES[symbol], hugoGeneSymbol: symbol, type: 'protein-coding' })
+                : json({ message: 'Gene not found' }, 404);
+        }
         if (path === 'molecular-profiles') return json(fx.profiles);
         if (path === 'studies') return json(fx.studies);
+        if (path === 'gene-panels/fetch') return json(fx.panels.filter(panel => body.includes(panel.genePanelId)));
+        const ofGene = m => body.entrezGeneIds.includes(m.entrezGeneId);
         if (path === 'mutations/fetch') {
-            assert.deepEqual(body.entrezGeneIds, [7428]);
             if (projection === 'META') return new Response(null, { status: 200, headers: totalCount === null ? {} : { 'total-count': totalCount } });
-            return json(fx.mutations.filter(m => body.molecularProfileIds.includes(m.molecularProfileId)));
+            return json(fx.mutations.filter(m => ofGene(m) && body.molecularProfileIds.includes(m.molecularProfileId)));
         }
-        if (path === 'molecular-profiles/msk_impact_2017_mutations/mutations/fetch') {
-            return json(fx.mutations.filter(m => m.studyId === 'msk_impact_2017'));
+        if (path === COHORT_ROWS) {
+            assert.equal(body.sampleListId, CBIOPORTAL_STUDY.sampleListId);
+            return json(fx.mutations.filter(m => ofGene(m) && m.studyId === CBIOPORTAL_STUDY.id));
         }
         if (path === 'clinical-data/fetch') {
             return json(fx.clinical.filter(row => body.identifiers.some(i => i.entityId === row.sampleId && i.studyId === row.studyId)));
@@ -260,6 +295,29 @@ try {
         assert.equal(cbioportalAllStudiesForAi('VHL', found, [], 0).studies_searched, found.studiesSearched);
     }
 
+    // The card has the cohort's rows already: they are read from there, the
+    // cohort's profile is in no request, and it is one of the studies searched.
+    {
+        const cohortRows = fx.mutations.filter(m => m.studyId === CBIOPORTAL_STUDY.id);
+        const asked = cbioportal();
+        const found = await searchCbioportalAllStudies(7428, 'G93V', { profileId: CBIOPORTAL_STUDY.profileId, rows: Promise.resolve(cohortRows) });
+        assert.deepEqual(stripped(found), stripped(g93v));
+        assert.deepEqual([found.studiesTotal, found.studiesSearched], [22, 22]);
+        assert.ok(found.studies.some(study => study.id === CBIOPORTAL_STUDY.id));
+        assert.deepEqual(asked.of('mutations/fetch').map(r => r.projection), ['META', 'SUMMARY']);
+        for (const request of asked.of('mutations/fetch')) {
+            assert.equal(request.body.molecularProfileIds.length, 21);
+            assert.ok(!request.body.molecularProfileIds.includes(CBIOPORTAL_STUDY.profileId));
+        }
+
+        // Those rows could not be had: one study short, and said to be.
+        cbioportal();
+        const short = await searchCbioportalAllStudies(7428, 'G93V', { profileId: CBIOPORTAL_STUDY.profileId, rows: Promise.reject(new Error('cBioPortal mutations fetch failed (500)')) });
+        assert.deepEqual([short.studiesTotal, short.studiesSearched], [22, 21]);
+        assert.ok(!short.studies.some(study => study.id === CBIOPORTAL_STUDY.id));
+        assert.equal(short.samples, 4, 'the tumor is in three other MSK studies, which were read');
+    }
+
     // Nothing could be read at all: that is a failure, not "not found".
     {
         cbioportal({ down: r => r.projection === 'SUMMARY' && r.path === 'mutations/fetch' });
@@ -334,8 +392,22 @@ try {
         assert.ok(done(), what);
     };
 
-    // The whole card for VHL p.Gly93Arg: the cohort still says what it said, and
-    // the search of every study says where the variant is.
+    // Which versions of the panel have the gene could not be asked: the whole
+    // cohort stands in as the denominator, and the card says that it does.
+    // (First of the card's tests: once the gene lists are had, they are kept.)
+    {
+        cbioportal({ down: r => r.path === 'gene-panels/fetch' });
+        const extras = {};
+        const card = createCbioportalCard({ container: document.getElementById('cards'), gene: 'VHL', proteinChange: '', extras });
+        await settled(() => extras.cbioportal_prevalence, 'the cohort part finished');
+        assert.match(shown(card), /VHL mutated: 10 of 54,331 tumors \(0\.02%\) Which versions of the panel have VHL could not be checked: if not all do, these percentages are too low\./);
+        assert.equal(extras.cbioportal_prevalence.gene_profiled_samples, null);
+        card.remove();
+    }
+
+    // The whole card for VHL p.Gly93Arg: the cohort says how common VHL changes
+    // are and that it has not seen this one, and the search of every study
+    // says where it is.
     {
         const asked = cbioportal();
         const container = document.getElementById('cards');
@@ -344,8 +416,19 @@ try {
         assert.match(shown(card), /Searching every cBioPortal study for G93R…/);
         await settled(() => extras.cbioportal_prevalence && extras.cbioportal_all_studies, 'both parts of the card finished');
         const text = shown(card);
-        assert.match(text, /MSK-IMPACT 2017 · 10,945 sequenced tumors \(cBioPortal\)/);
-        assert.match(text, /G93R: not seen in this cohort/);
+        assert.match(text, /MSK-IMPACT 50K · 54,331 sequenced tumors \(cBioPortal\)/);
+        assert.match(text, /VHL mutated: 10 of 54,331 tumors \(0\.02%\) G93R: not seen in this cohort/);
+        assert.doesNotMatch(text, /could not be checked|went through a version/);
+        assert.match(text, /Source: cBioPortal \(MSK-IMPACT 50K, Bandlamudi et al\., Cancer Cell 2026: one institution's clinical tumor sequencing/);
+        assert.equal(card.querySelector('a').getAttribute('href'), 'https://www.cbioportal.org/results?cancer_study_list=msk_impact_50k_2026&gene_list=VHL');
+        assert.deepEqual(extras.cbioportal_prevalence.study,
+            { id: 'msk_impact_50k_2026', name: 'MSK-IMPACT 50K', citation: 'Bandlamudi et al., Cancer Cell 2026', total_samples: 54331 });
+        assert.deepEqual([extras.cbioportal_prevalence.gene_profiled_samples, extras.cbioportal_prevalence.gene_mutant_samples], [54331, 10]);
+        // The cohort's rows were downloaded once, and the search of every study
+        // read them without asking for them again.
+        assert.equal(asked.of(COHORT_ROWS).length, 1);
+        assert.ok(asked.of('mutations/fetch').every(r => !r.body.molecularProfileIds.includes(CBIOPORTAL_STUDY.profileId)));
+        assert.equal(extras.cbioportal_all_studies.studies_searched, 22);
         assert.match(text, /All cBioPortal studies .* G93R: 2 samples in 1 study China Pan-cancer \(OrigiMed, Nature 2022\) ↗ — 2 of 10,194 samples/);
         assert.match(text, /Tumor types with G93R, all studies: Kidney Renal Cell Carcinoma \(2\)/);
         assert.doesNotMatch(text, /Searching every cBioPortal study/);
@@ -355,7 +438,46 @@ try {
         // Tumor types are asked of the study each sample is in, not of the cohort.
         const typed = asked.of('clinical-data/fetch').map(r => r.body.identifiers);
         assert.ok(typed.some(ids => ids.length === 2 && ids.every(i => i.studyId === 'pan_origimed_2020')));
-        assert.ok(typed.some(ids => ids.every(i => i.studyId === 'msk_impact_2017')));
+        assert.ok(typed.some(ids => ids.every(i => i.studyId === 'msk_impact_50k_2026')));
+        card.remove();
+    }
+
+    // One tumor in 54,331 is a percentage with a digit in it, and one tumor.
+    {
+        cbioportal();
+        const extras = {};
+        const card = createCbioportalCard({ container: document.getElementById('cards'), gene: 'VHL', proteinChange: 'G93V', extras });
+        await settled(() => extras.cbioportal_prevalence && extras.cbioportal_all_studies, 'both parts of the card finished');
+        assert.match(shown(card), /G93V specifically: 1 tumor \(0\.0018% of cohort, 10\.0% of VHL-mutant\)/);
+        assert.match(shown(card), /G93V: 4 samples in 8 studies/);
+        card.remove();
+    }
+
+    // A gene added to the panel later: its denominator is the tumors that went
+    // through a version with it, and the card says where the rest are.
+    {
+        cbioportal();
+        const extras = {};
+        const card = createCbioportalCard({ container: document.getElementById('cards'), gene: 'NTHL1', proteinChange: '', extras });
+        await settled(() => extras.cbioportal_prevalence, 'the cohort part finished');
+        assert.match(shown(card), /NTHL1 mutated: 0 of 42,366 tumors sequenced for NTHL1 \(0\.00%\) The cohort's other 11,965 tumors went through a version of the panel without NTHL1\./);
+        assert.equal(extras.cbioportal_prevalence.gene_profiled_samples, 42366);
+        card.remove();
+    }
+
+    // A gene the panel never had: the cohort has nothing to say about it — not
+    // "0 of 54,331 tumors", and not "not seen". The other studies are still searched.
+    {
+        cbioportal();
+        const extras = {};
+        const card = createCbioportalCard({ container: document.getElementById('cards'), gene: 'TTN', proteinChange: 'p.Ala10Val', extras });
+        await settled(() => extras.cbioportal_prevalence && extras.cbioportal_all_studies, 'both parts of the card finished');
+        const text = shown(card);
+        assert.match(text, /TTN: not on the MSK-IMPACT panel, so this cohort did not sequence it and cannot show how common its changes are\./);
+        assert.doesNotMatch(text, /TTN mutated|not seen in this cohort|54,331 tumors \(/);
+        assert.match(text, /All cBioPortal studies .* A10V: not found in any study/);
+        assert.deepEqual([extras.cbioportal_prevalence.gene_profiled_samples, extras.cbioportal_prevalence.variant], [0, 'A10V']);
+        assert.equal('variant_samples' in extras.cbioportal_prevalence, false);
         card.remove();
     }
 
