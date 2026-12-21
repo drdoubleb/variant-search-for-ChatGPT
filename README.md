@@ -1500,7 +1500,10 @@ serverless function is spent.
 
 Answers "how often is this variant seen, and in which tumor types?" from
 cBioPortal's public API, which is CORS-open and therefore called directly from
-the browser (no serverless function). v1 queries the **MSK-IMPACT 2017** cohort
+the browser (no serverless function). The card asks two questions, and they
+need different data.
+
+**How common is it?** One cohort with a denominator, **MSK-IMPACT 2017**
 (10,945 prospectively sequenced advanced-cancer tumors): gene mutation
 frequency, the exact protein change's frequency (single-letter-normalized
 match), the gene's most frequent changes, and a tumor-type breakdown for the
@@ -1508,6 +1511,50 @@ matched variant. The card labels the cohort explicitly — these are
 single-institution advanced-cancer cohort frequencies, not population
 prevalence. Results are included in the AI-review payload under
 `supplemental_card_data.cbioportal_prevalence`.
+
+**Has it been seen at all, and where?** One cohort cannot say. VHL G93R is in
+none of MSK-IMPACT 2017's tumors and in two of the China Pan-cancer (OrigiMed)
+study's, and the card used to say only "not seen in this cohort". So a lookup
+with a protein change also looks for it in **every study that has mutation
+data** (550 in December 2026) and shows, under "All cBioPortal studies":
+
+- how many samples carry it and in how many studies, each study listed with its
+  share ("2 of 10,194 samples") and a link to the gene in that study;
+- the tumor types of those samples (of 1,000 taken evenly through them where
+  there are more, as for BRAF V600E's 4,094 — the card says of how many);
+- the other changes recorded at the same residue or residues (for G93R: G93V,
+  two frameshifts and three in-frame changes), which is what there is to go on
+  when the exact change has not been seen.
+
+How it is counted, and what the count is not:
+
+- **A sample is counted once**, by its ID. Studies share samples — one TCGA
+  tumor is in six of them, one MSK tumor in twelve — and summing over studies
+  turns TP53 R175H's 3,202 samples into 6,933.
+- **It is not a prevalence.** There is no one denominator, not every study
+  sequences every gene, and the studies include cell lines, xenografts and
+  blood-derived cohorts. The card says "sightings", and shows the samples
+  called germline apart.
+- **It matches the protein change as each study names it**, after the same
+  normalization as above. A variant with no protein change (splice, intronic)
+  is not searched for, and a study that annotated another transcript can name
+  the same change differently.
+
+The API has no filter by protein change, so the page fetches every mutation of
+the gene and reads them itself: about 0.7 kB of JSON a row, which is 3 MB for
+VHL (4,650 rows) and over 100 MB for TP53 (150,926 rows; about 9 MB on the
+wire). It therefore counts the rows first (`projection=META` answers in a
+`total-count` header) and fetches them in as many requests as keep each near
+20,000 rows — one for VHL, eight for TP53, twelve at most, three at a time —
+tallying each answer and dropping it before the next. The list of studies is
+asked for once a page. A request that fails is retried once; if it fails again
+its studies are left out and the card says how many answered, so "not found in
+any study" is only ever said of a search that read them all. The result goes
+to the AI review as `supplemental_card_data.cbioportal_all_studies` (counts,
+studies and tumor types; no sample IDs).
+
+See `tests/cbioportal-all-studies.test.js`, which runs on what cBioPortal
+answered for VHL residues 92–94.
 
 ## ClinGen expert-panel classifications (eRepo)
 
