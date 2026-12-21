@@ -1,0 +1,2530 @@
+{
+ "_source": "cBioPortal public API (www.cbioportal.org/api), December 2026: every VHL mutation recorded at residues 92-94 in any study, a few other VHL rows from three of those studies, the studies and their molecular profiles, the samples' CANCER_TYPE, and the four MSK-IMPACT gene panels cut down to a few genes of each kind of coverage. Rows are trimmed to the fields below.",
+ "entrezGeneId": 7428,
+ "studies": [
+  {
+   "studyId": "ccrcc_sjuh_2023",
+   "name": "Renal Cell Carcinoma (St. James, Clin Cancer Res 2023)",
+   "allSampleCount": 943,
+   "sequencedSampleCount": 943,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "ccrcc_tcga_gdc",
+   "name": "Renal Clear Cell Carcinoma (TCGA GDC, 2025)",
+   "allSampleCount": 537,
+   "sequencedSampleCount": 375,
+   "referenceGenome": "hg38"
+  },
+  {
+   "studyId": "kirc_tcga",
+   "name": "Kidney Renal Clear Cell Carcinoma (TCGA, Firehose Legacy)",
+   "allSampleCount": 538,
+   "sequencedSampleCount": 451,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "kirc_tcga_pub",
+   "name": "Kidney Renal Clear Cell Carcinoma (TCGA, Nature 2013)",
+   "allSampleCount": 446,
+   "sequencedSampleCount": 426,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "luad_mskcc_2020",
+   "name": "Lung Adenocarcinoma (MSK, J Thorac Oncol 2020)",
+   "allSampleCount": 604,
+   "sequencedSampleCount": 604,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "name": "Lung Adenocarcinoma Met Organotropism (MSK, Cancer Cell 2023)",
+   "allSampleCount": 2653,
+   "sequencedSampleCount": 2653,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "msk_chord_2024",
+   "name": "MSK-CHORD (MSK, Nature 2024)",
+   "allSampleCount": 25040,
+   "sequencedSampleCount": 25040,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "msk_impact_2017",
+   "name": "MSK-IMPACT Clinical Sequencing Cohort (MSK, Nat Med 2017)",
+   "allSampleCount": 10945,
+   "sequencedSampleCount": 10945,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "msk_impact_50k_2026",
+   "name": "MSK-IMPACT 50K Clinical Sequencing Cohort (MSK, Cancer Cell 2026)",
+   "allSampleCount": 54331,
+   "sequencedSampleCount": 54331,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "msk_met_2021",
+   "name": "MSK MetTropism (MSK, Cell 2021)",
+   "allSampleCount": 25775,
+   "sequencedSampleCount": 25775,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "mycf_msk_2026",
+   "name": "MYC Family Amplifications in MSK-IMPACT Solid Tumors (MSK, 2026)",
+   "allSampleCount": 3442,
+   "sequencedSampleCount": 3442,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "nsclc_unito_2016",
+   "name": "Non-Small Cell Lung Cancer (University of Turin, Lung Cancer 2017)",
+   "allSampleCount": 41,
+   "sequencedSampleCount": 41,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "pan_origimed_2020",
+   "name": "China Pan-cancer (OrigiMed, Nature 2022)",
+   "allSampleCount": 10194,
+   "sequencedSampleCount": 10194,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "pancan_pcawg_2020",
+   "name": "Pan-cancer analysis of whole genomes (ICGC/TCGA, Nature 2020)",
+   "allSampleCount": 2922,
+   "sequencedSampleCount": 2683,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "rcc_cptac_gdc",
+   "name": "Renal Cell Carcinoma (CPTAC GDC, 2025)",
+   "allSampleCount": 354,
+   "sequencedSampleCount": 352,
+   "referenceGenome": "hg38"
+  },
+  {
+   "studyId": "rcc_iatlas_immotion150_2018",
+   "name": "Renal Cell Carcinoma (IMmotion150 Clinical Trial, Nat Med. 2018) - iAtlas Harmonized",
+   "allSampleCount": 263,
+   "sequencedSampleCount": 158,
+   "referenceGenome": "hg38"
+  },
+  {
+   "studyId": "skcm_tcga",
+   "name": "Skin Cutaneous Melanoma (TCGA, Firehose Legacy)",
+   "allSampleCount": 480,
+   "sequencedSampleCount": 368,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "skcm_tcga_gdc",
+   "name": "Cutaneous Melanoma (TCGA GDC, 2025)",
+   "allSampleCount": 473,
+   "sequencedSampleCount": 469,
+   "referenceGenome": "hg38"
+  },
+  {
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "name": "Skin Cutaneous Melanoma (TCGA, PanCancer Atlas)",
+   "allSampleCount": 448,
+   "sequencedSampleCount": 440,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "skcm_tcga_pub_2015",
+   "name": "Melanomas (TCGA, Cell 2015)",
+   "allSampleCount": 359,
+   "sequencedSampleCount": 346,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "tmb_mskcc_2018",
+   "name": "TMB and Immunotherapy (MSK, Nat Genet 2019)",
+   "allSampleCount": 1661,
+   "sequencedSampleCount": 1661,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "acc_tcga",
+   "name": "Adrenocortical Carcinoma (TCGA, Firehose Legacy)",
+   "allSampleCount": 92,
+   "sequencedSampleCount": 90,
+   "referenceGenome": "hg19"
+  },
+  {
+   "studyId": "braf_msk_archer_2024",
+   "name": "BRAF Fusions - ARCHER Clinical Sequencing Cohort (MSK, Clin Cancer Res 2024)",
+   "allSampleCount": 107,
+   "sequencedSampleCount": 0,
+   "referenceGenome": "hg19"
+  }
+ ],
+ "profiles": [
+  {
+   "molecularProfileId": "acc_tcga_gistic",
+   "studyId": "acc_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "acc_tcga_linear_CNA",
+   "studyId": "acc_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "CONTINUOUS",
+   "name": "Capped relative linear copy-number values"
+  },
+  {
+   "molecularProfileId": "acc_tcga_mutations",
+   "studyId": "acc_tcga",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "braf_msk_archer_2024_structural_variants",
+   "studyId": "braf_msk_archer_2024",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural Variants"
+  },
+  {
+   "molecularProfileId": "ccrcc_sjuh_2023_mutations",
+   "studyId": "ccrcc_sjuh_2023",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "ccrcc_tcga_gdc_cna",
+   "studyId": "ccrcc_tcga_gdc",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "ccrcc_tcga_gdc_mutations",
+   "studyId": "ccrcc_tcga_gdc",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_gistic",
+   "studyId": "kirc_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_linear_CNA",
+   "studyId": "kirc_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "CONTINUOUS",
+   "name": "Capped relative linear copy-number values"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_gistic",
+   "studyId": "kirc_tcga_pub",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_linear_CNA",
+   "studyId": "kirc_tcga_pub",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "CONTINUOUS",
+   "name": "Capped relative linear copy-number values"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_mutations",
+   "studyId": "kirc_tcga_pub",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_structural_variants",
+   "studyId": "kirc_tcga_pub",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2020_cna",
+   "studyId": "luad_mskcc_2020",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy Number Alterations (MSK-IMPACT)"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2020_mutations",
+   "studyId": "luad_mskcc_2020",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2020_structural_variants",
+   "studyId": "luad_mskcc_2020",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2023_met_organotropism_cna",
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2023_met_organotropism_mutations",
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2023_met_organotropism_structural_variants",
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "msk_chord_2024_cna",
+   "studyId": "msk_chord_2024",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "msk_chord_2024_mutations",
+   "studyId": "msk_chord_2024",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "msk_chord_2024_structural_variants",
+   "studyId": "msk_chord_2024",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural Variants"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_cna",
+   "studyId": "msk_impact_2017",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy Number Alterations (MSK-IMPACT)"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations (MSK-IMPACT)"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_structural_variants",
+   "studyId": "msk_impact_2017",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_gistic",
+   "studyId": "msk_impact_50k_2026",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy Number Alterations"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_structural_variants",
+   "studyId": "msk_impact_50k_2026",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural Variants"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_cna",
+   "studyId": "msk_met_2021",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy Number Alterations."
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_structural_variants",
+   "studyId": "msk_met_2021",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "mycf_msk_2026_cna",
+   "studyId": "mycf_msk_2026",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy Number Alterations (MSK-IMPACT, HEME)"
+  },
+  {
+   "molecularProfileId": "mycf_msk_2026_mutations",
+   "studyId": "mycf_msk_2026",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "mycf_msk_2026_structural_variants",
+   "studyId": "mycf_msk_2026",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural Variants"
+  },
+  {
+   "molecularProfileId": "nsclc_unito_2016_mutations",
+   "studyId": "nsclc_unito_2016",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_cna",
+   "studyId": "pan_origimed_2020",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Copy-number alterations"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_structural_variants",
+   "studyId": "pan_origimed_2020",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "pancan_pcawg_2020_cna",
+   "studyId": "pancan_pcawg_2020",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Consensus putative gene level copy-number calls."
+  },
+  {
+   "molecularProfileId": "pancan_pcawg_2020_mutations",
+   "studyId": "pancan_pcawg_2020",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_cna",
+   "studyId": "rcc_cptac_gdc",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "rcc_iatlas_immotion150_2018_mutations",
+   "studyId": "rcc_iatlas_immotion150_2018",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_gdc_cna",
+   "studyId": "skcm_tcga_gdc",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_gdc_mutations",
+   "studyId": "skcm_tcga_gdc",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_gistic",
+   "studyId": "skcm_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_linear_CNA",
+   "studyId": "skcm_tcga",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "CONTINUOUS",
+   "name": "Capped relative linear copy-number values"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_mutations",
+   "studyId": "skcm_tcga",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pan_can_atlas_2018_gistic",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "DISCRETE",
+   "name": "Putative copy-number alterations from GISTIC"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pan_can_atlas_2018_log2CNA",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "molecularAlterationType": "COPY_NUMBER_ALTERATION",
+   "datatype": "LOG2-VALUE",
+   "name": "Log2 copy-number values"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pan_can_atlas_2018_mutations",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pan_can_atlas_2018_structural_variants",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pub_2015_mutations",
+   "studyId": "skcm_tcga_pub_2015",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "tmb_mskcc_2018_mutations",
+   "studyId": "tmb_mskcc_2018",
+   "molecularAlterationType": "MUTATION_EXTENDED",
+   "datatype": "MAF",
+   "name": "Mutations"
+  },
+  {
+   "molecularProfileId": "tmb_mskcc_2018_structural_variants",
+   "studyId": "tmb_mskcc_2018",
+   "molecularAlterationType": "STRUCTURAL_VARIANT",
+   "datatype": "SV",
+   "name": "Structural variants"
+  }
+ ],
+ "mutations": [
+  {
+   "molecularProfileId": "ccrcc_sjuh_2023_mutations",
+   "studyId": "ccrcc_sjuh_2023",
+   "sampleId": "K2110312",
+   "patientId": "K2110312",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93Tfs*67",
+   "mutationType": "Frame_Shift_Ins",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183807,
+   "endPosition": 10183808,
+   "referenceAllele": "-",
+   "variantAllele": "AC",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "ccrcc_sjuh_2023_mutations",
+   "studyId": "ccrcc_sjuh_2023",
+   "sampleId": "LRV236",
+   "patientId": "LRV236",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92_G93dup",
+   "mutationType": "In_Frame_Ins",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183810,
+   "referenceAllele": "-",
+   "variantAllele": "CGACGG",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "ccrcc_sjuh_2023_mutations",
+   "studyId": "ccrcc_sjuh_2023",
+   "sampleId": "K2120100",
+   "patientId": "K2120100",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94Rfs*38",
+   "mutationType": "Frame_Shift_Ins",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183810,
+   "referenceAllele": "-",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "ccrcc_sjuh_2023_mutations",
+   "studyId": "ccrcc_sjuh_2023",
+   "sampleId": "LRV018",
+   "patientId": "LRV018",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94Rfs*38",
+   "mutationType": "Frame_Shift_Ins",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183808,
+   "endPosition": 10183809,
+   "referenceAllele": "-",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "ccrcc_tcga_gdc_mutations",
+   "studyId": "ccrcc_tcga_gdc",
+   "sampleId": "TCGA-BP-5181-01",
+   "patientId": "TCGA-BP-5181",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Rfs*38",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10142121,
+   "endPosition": 10142125,
+   "referenceAllele": "GACGG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-BP-4162-01",
+   "patientId": "TCGA-BP-4162",
+   "entrezGeneId": 7428,
+   "proteinChange": "D28G",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 28,
+   "proteinPosEnd": 28,
+   "chr": "3",
+   "startPosition": 10183614,
+   "endPosition": 10183614,
+   "referenceAllele": "A",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-AK-3451-01",
+   "patientId": "TCGA-AK-3451",
+   "entrezGeneId": 7428,
+   "proteinChange": "G39S",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 39,
+   "proteinPosEnd": 39,
+   "chr": "3",
+   "startPosition": 10183646,
+   "endPosition": 10183646,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-BP-4164-01",
+   "patientId": "TCGA-BP-4164",
+   "entrezGeneId": 7428,
+   "proteinChange": "G39S",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 39,
+   "proteinPosEnd": 39,
+   "chr": "3",
+   "startPosition": 10183646,
+   "endPosition": 10183646,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-B0-5110-01",
+   "patientId": "TCGA-B0-5110",
+   "entrezGeneId": 7428,
+   "proteinChange": "P40L",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 40,
+   "proteinPosEnd": 40,
+   "chr": "3",
+   "startPosition": 10183650,
+   "endPosition": 10183650,
+   "referenceAllele": "C",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-BP-5181-01",
+   "patientId": "TCGA-BP-5181",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Rfs*38",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183805,
+   "endPosition": 10183809,
+   "referenceAllele": "GACGG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-BP-5007-01",
+   "patientId": "TCGA-BP-5007",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_mutations",
+   "studyId": "kirc_tcga",
+   "sampleId": "TCGA-BP-5001-01",
+   "patientId": "TCGA-BP-5001",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_mutations",
+   "studyId": "kirc_tcga_pub",
+   "sampleId": "TCGA-BP-5007-01",
+   "patientId": "TCGA-BP-5007",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "kirc_tcga_pub_mutations",
+   "studyId": "kirc_tcga_pub",
+   "sampleId": "TCGA-BP-5001-01",
+   "patientId": "TCGA-BP-5001",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2020_mutations",
+   "studyId": "luad_mskcc_2020",
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94D",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "luad_mskcc_2023_met_organotropism_mutations",
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "sampleId": "P-0021105-T01-WES",
+   "patientId": "P-0021105",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94D",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_chord_2024_mutations",
+   "studyId": "msk_chord_2024",
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94D",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0000459-T01-IM3",
+   "patientId": "P-0000459",
+   "entrezGeneId": 7428,
+   "proteinChange": "M1?",
+   "mutationType": "Translation_Start_Site",
+   "mutationStatus": "NA",
+   "proteinPosStart": 1,
+   "proteinPosEnd": 1,
+   "chr": "3",
+   "startPosition": 10183532,
+   "endPosition": 10183532,
+   "referenceAllele": "A",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0006470-T01-IM5",
+   "patientId": "P-0006470",
+   "entrezGeneId": 7428,
+   "proteinChange": "E10K",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 10,
+   "proteinPosEnd": 10,
+   "chr": "3",
+   "startPosition": 10183559,
+   "endPosition": 10183559,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0009910-T01-IM5",
+   "patientId": "P-0009910",
+   "entrezGeneId": 7428,
+   "proteinChange": "E10K",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 10,
+   "proteinPosEnd": 10,
+   "chr": "3",
+   "startPosition": 10183559,
+   "endPosition": 10183559,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0004865-T01-IM5",
+   "patientId": "P-0004865",
+   "entrezGeneId": 7428,
+   "proteinChange": "E22K",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 22,
+   "proteinPosEnd": 22,
+   "chr": "3",
+   "startPosition": 10183595,
+   "endPosition": 10183595,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0005159-T01-IM5",
+   "patientId": "P-0005159",
+   "entrezGeneId": 7428,
+   "proteinChange": "D28N",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 28,
+   "proteinPosEnd": 28,
+   "chr": "3",
+   "startPosition": 10183613,
+   "endPosition": 10183613,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0011150-T01-IM5",
+   "patientId": "P-0011150",
+   "entrezGeneId": 7428,
+   "proteinChange": "A35S",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 35,
+   "proteinPosEnd": 35,
+   "chr": "3",
+   "startPosition": 10183634,
+   "endPosition": 10183634,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0002663-T01-IM3",
+   "patientId": "P-0002663",
+   "entrezGeneId": 7428,
+   "proteinChange": "S43_E47del",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 37,
+   "proteinPosEnd": 47,
+   "chr": "3",
+   "startPosition": 10183640,
+   "endPosition": 10183654,
+   "referenceAllele": "GAGTCCGGCCCGGAA",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0001894-T01-IM3",
+   "patientId": "P-0001894",
+   "entrezGeneId": 7428,
+   "proteinChange": "E42V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 42,
+   "proteinPosEnd": 42,
+   "chr": "3",
+   "startPosition": 10183656,
+   "endPosition": 10183656,
+   "referenceAllele": "A",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183805,
+   "endPosition": 10183808,
+   "referenceAllele": "GACG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92G",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183806,
+   "endPosition": 10183806,
+   "referenceAllele": "A",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_2017_mutations",
+   "studyId": "msk_impact_2017",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94_Q96delinsS",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 96,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183818,
+   "referenceAllele": "GAGCCGCA",
+   "variantAllele": "TC",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0057997-T01-IM6",
+   "patientId": "P-0057997",
+   "entrezGeneId": 7428,
+   "proteinChange": "F91_D92delinsLY",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 91,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183802,
+   "endPosition": 10183805,
+   "referenceAllele": "TTCG",
+   "variantAllele": "CTCT",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183805,
+   "endPosition": 10183808,
+   "referenceAllele": "GACG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92G",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183806,
+   "endPosition": 10183806,
+   "referenceAllele": "A",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0025019-T01-IM6",
+   "patientId": "P-0025019",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183808,
+   "endPosition": 10183808,
+   "referenceAllele": "G",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94_Q96delinsS",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 96,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183818,
+   "referenceAllele": "GAGCCGCA",
+   "variantAllele": "TC",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94D",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0024922-T01-IM6",
+   "patientId": "P-0024922",
+   "entrezGeneId": 7428,
+   "proteinChange": "Q96_P97del",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 97,
+   "chr": "3",
+   "startPosition": 10183812,
+   "endPosition": 10183817,
+   "referenceAllele": "AGCCGC",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0062921-T01-IM7",
+   "patientId": "P-0062921",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94_P97delinsD",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 97,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183821,
+   "referenceAllele": "GCCGCAGCC",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_impact_50k_2026_mutations",
+   "studyId": "msk_impact_50k_2026",
+   "sampleId": "P-0068368-T01-IM7",
+   "patientId": "P-0068368",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94Dfs*65",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183805,
+   "endPosition": 10183808,
+   "referenceAllele": "GACG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92G",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183806,
+   "endPosition": 10183806,
+   "referenceAllele": "A",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0025019-T01-IM6",
+   "patientId": "P-0025019",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183808,
+   "endPosition": 10183808,
+   "referenceAllele": "G",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94_Q96delinsS",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 96,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183818,
+   "referenceAllele": "GAGCCGCA",
+   "variantAllele": "TC",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "msk_met_2021_mutations",
+   "studyId": "msk_met_2021",
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94D",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183813,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "mycf_msk_2026_mutations",
+   "studyId": "mycf_msk_2026",
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "nsclc_unito_2016_mutations",
+   "studyId": "nsclc_unito_2016",
+   "sampleId": "Y22",
+   "patientId": "Y22",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94K",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "A",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-4884",
+   "patientId": "Patient4884",
+   "entrezGeneId": 7428,
+   "proteinChange": "M1?",
+   "mutationType": "Translation_Start_Site",
+   "mutationStatus": "NA",
+   "proteinPosStart": 1,
+   "proteinPosEnd": 1,
+   "chr": "3",
+   "startPosition": 10183534,
+   "endPosition": 10183534,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-7305",
+   "patientId": "Patient7305",
+   "entrezGeneId": 7428,
+   "proteinChange": "E26Kfs*41",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 26,
+   "proteinPosEnd": 26,
+   "chr": "3",
+   "startPosition": 10183607,
+   "endPosition": 10183607,
+   "referenceAllele": "G",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-0569",
+   "patientId": "Patient0569",
+   "entrezGeneId": 7428,
+   "proteinChange": "E36*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 36,
+   "proteinPosEnd": 36,
+   "chr": "3",
+   "startPosition": 10183637,
+   "endPosition": 10183637,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-1425",
+   "patientId": "Patient1425",
+   "entrezGeneId": 7428,
+   "proteinChange": "E42Q",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 42,
+   "proteinPosEnd": 42,
+   "chr": "3",
+   "startPosition": 10183655,
+   "endPosition": 10183655,
+   "referenceAllele": "G",
+   "variantAllele": "C",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-4665",
+   "patientId": "Patient4665",
+   "entrezGeneId": 7428,
+   "proteinChange": "S43_E47dup",
+   "mutationType": "In_Frame_Ins",
+   "mutationStatus": "NA",
+   "proteinPosStart": 43,
+   "proteinPosEnd": 47,
+   "chr": "3",
+   "startPosition": 10183639,
+   "endPosition": 10183640,
+   "referenceAllele": "-",
+   "variantAllele": "GAGTCCGGCCCGGAA",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-7875",
+   "patientId": "Patient7875",
+   "entrezGeneId": 7428,
+   "proteinChange": "S43C",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 43,
+   "proteinPosEnd": 43,
+   "chr": "3",
+   "startPosition": 10183659,
+   "endPosition": 10183659,
+   "referenceAllele": "C",
+   "variantAllele": "G",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-6493",
+   "patientId": "Patient6493",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93R",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183808,
+   "endPosition": 10183808,
+   "referenceAllele": "G",
+   "variantAllele": "C",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-7356",
+   "patientId": "Patient7356",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93R",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183808,
+   "endPosition": 10183808,
+   "referenceAllele": "G",
+   "variantAllele": "C",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-7453",
+   "patientId": "Patient7453",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pan_origimed_2020_mutations",
+   "studyId": "pan_origimed_2020",
+   "sampleId": "P-0086",
+   "patientId": "Patient0086",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pancan_pcawg_2020_mutations",
+   "studyId": "pancan_pcawg_2020",
+   "sampleId": "SP34431",
+   "patientId": "DO16233",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Afs*67",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183806,
+   "endPosition": 10183806,
+   "referenceAllele": "A",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pancan_pcawg_2020_mutations",
+   "studyId": "pancan_pcawg_2020",
+   "sampleId": "SP102755",
+   "patientId": "DO46836",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "pancan_pcawg_2020_mutations",
+   "studyId": "pancan_pcawg_2020",
+   "sampleId": "SP36498",
+   "patientId": "DO17323",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94_P97delinsD",
+   "mutationType": "In_Frame_Del",
+   "mutationStatus": "NA",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 97,
+   "chr": "3",
+   "startPosition": 10183813,
+   "endPosition": 10183821,
+   "referenceAllele": "GCCGCAGCC",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "sampleId": "C3N-00244-02",
+   "patientId": "C3N-00244",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10142125,
+   "endPosition": 10142125,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "sampleId": "C3L-01313-03",
+   "patientId": "C3L-01313",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10142127,
+   "endPosition": 10142127,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "sampleId": "C3N-00149-02",
+   "patientId": "C3N-00149",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10142127,
+   "endPosition": 10142127,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "sampleId": "C3N-00149-03",
+   "patientId": "C3N-00149",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10142127,
+   "endPosition": 10142127,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "rcc_cptac_gdc_mutations",
+   "studyId": "rcc_cptac_gdc",
+   "sampleId": "C3N-00149-04",
+   "patientId": "C3N-00149",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10142127,
+   "endPosition": 10142127,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "rcc_iatlas_immotion150_2018_mutations",
+   "studyId": "rcc_iatlas_immotion150_2018",
+   "sampleId": "p92137",
+   "patientId": "p92137",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Rfs*40",
+   "mutationType": "Frame_Shift_Ins",
+   "mutationStatus": "NA",
+   "proteinPosStart": 90,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10142117,
+   "endPosition": 10142118,
+   "referenceAllele": "-",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_mutations",
+   "studyId": "skcm_tcga",
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_gdc_mutations",
+   "studyId": "skcm_tcga_gdc",
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10142127,
+   "endPosition": 10142127,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh38"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pan_can_atlas_2018_mutations",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": ".",
+   "proteinPosStart": 94,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183811,
+   "endPosition": 10183811,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "skcm_tcga_pub_2015_mutations",
+   "studyId": "skcm_tcga_pub_2015",
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "entrezGeneId": 7428,
+   "proteinChange": "E94*",
+   "mutationType": "Nonsense_Mutation",
+   "mutationStatus": "Somatic",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 94,
+   "chr": "3",
+   "startPosition": 10183810,
+   "endPosition": 10183811,
+   "referenceAllele": "CG",
+   "variantAllele": "TT",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "tmb_mskcc_2018_mutations",
+   "studyId": "tmb_mskcc_2018",
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "entrezGeneId": 7428,
+   "proteinChange": "D92Afs*66",
+   "mutationType": "Frame_Shift_Del",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 92,
+   "proteinPosEnd": 92,
+   "chr": "3",
+   "startPosition": 10183805,
+   "endPosition": 10183808,
+   "referenceAllele": "GACG",
+   "variantAllele": "-",
+   "ncbiBuild": "GRCh37"
+  },
+  {
+   "molecularProfileId": "tmb_mskcc_2018_mutations",
+   "studyId": "tmb_mskcc_2018",
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "entrezGeneId": 7428,
+   "proteinChange": "G93V",
+   "mutationType": "Missense_Mutation",
+   "mutationStatus": "SOMATIC",
+   "proteinPosStart": 93,
+   "proteinPosEnd": 93,
+   "chr": "3",
+   "startPosition": 10183809,
+   "endPosition": 10183809,
+   "referenceAllele": "G",
+   "variantAllele": "T",
+   "ncbiBuild": "GRCh37"
+  }
+ ],
+ "clinical": [
+  {
+   "sampleId": "K2110312",
+   "patientId": "K2110312",
+   "studyId": "ccrcc_sjuh_2023",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "K2120100",
+   "patientId": "K2120100",
+   "studyId": "ccrcc_sjuh_2023",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "LRV018",
+   "patientId": "LRV018",
+   "studyId": "ccrcc_sjuh_2023",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "LRV236",
+   "patientId": "LRV236",
+   "studyId": "ccrcc_sjuh_2023",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5181-01",
+   "patientId": "TCGA-BP-5181",
+   "studyId": "ccrcc_tcga_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Clear Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-AK-3451-01",
+   "patientId": "TCGA-AK-3451",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-B0-5110-01",
+   "patientId": "TCGA-B0-5110",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-4162-01",
+   "patientId": "TCGA-BP-4162",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-4164-01",
+   "patientId": "TCGA-BP-4164",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5001-01",
+   "patientId": "TCGA-BP-5001",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5007-01",
+   "patientId": "TCGA-BP-5007",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5181-01",
+   "patientId": "TCGA-BP-5181",
+   "studyId": "kirc_tcga",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5001-01",
+   "patientId": "TCGA-BP-5001",
+   "studyId": "kirc_tcga_pub",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-BP-5007-01",
+   "patientId": "TCGA-BP-5007",
+   "studyId": "kirc_tcga_pub",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "studyId": "luad_mskcc_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0021105-T01-WES",
+   "patientId": "P-0021105",
+   "studyId": "luad_mskcc_2023_met_organotropism",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "studyId": "msk_chord_2024",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0000459-T01-IM3",
+   "patientId": "P-0000459",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0001894-T01-IM3",
+   "patientId": "P-0001894",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0002663-T01-IM3",
+   "patientId": "P-0002663",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0004865-T01-IM5",
+   "patientId": "P-0004865",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Colorectal Cancer"
+  },
+  {
+   "sampleId": "P-0005159-T01-IM5",
+   "patientId": "P-0005159",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Melanoma"
+  },
+  {
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006470-T01-IM5",
+   "patientId": "P-0006470",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Skin Cancer, Non-Melanoma"
+  },
+  {
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0009910-T01-IM5",
+   "patientId": "P-0009910",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Bladder Cancer"
+  },
+  {
+   "sampleId": "P-0011150-T01-IM5",
+   "patientId": "P-0011150",
+   "studyId": "msk_impact_2017",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0024922-T01-IM6",
+   "patientId": "P-0024922",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0025019-T01-IM6",
+   "patientId": "P-0025019",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0057997-T01-IM6",
+   "patientId": "P-0057997",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0062921-T01-IM7",
+   "patientId": "P-0062921",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0068368-T01-IM7",
+   "patientId": "P-0068368",
+   "studyId": "msk_impact_50k_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0008331-T01-IM5",
+   "patientId": "P-0008331",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0021105-T01-IM6",
+   "patientId": "P-0021105",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0025019-T01-IM6",
+   "patientId": "P-0025019",
+   "studyId": "msk_met_2021",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006742-T01-IM5",
+   "patientId": "P-0006742",
+   "studyId": "mycf_msk_2026",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "Y22",
+   "patientId": "Y22",
+   "studyId": "nsclc_unito_2016",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non-Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-0086",
+   "patientId": "Patient0086",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Kidney Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0569",
+   "patientId": "Patient0569",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Liver Hepatocellular Carcinoma"
+  },
+  {
+   "sampleId": "P-1425",
+   "patientId": "Patient1425",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Non Small Cell Lung Cancer"
+  },
+  {
+   "sampleId": "P-4665",
+   "patientId": "Patient4665",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Colorectal Carcinoma"
+  },
+  {
+   "sampleId": "P-4884",
+   "patientId": "Patient4884",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Liver Hepatocellular Carcinoma"
+  },
+  {
+   "sampleId": "P-6493",
+   "patientId": "Patient6493",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Kidney Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-7305",
+   "patientId": "Patient7305",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Gastric Cancer"
+  },
+  {
+   "sampleId": "P-7356",
+   "patientId": "Patient7356",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Kidney Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-7453",
+   "patientId": "Patient7453",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Kidney Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-7875",
+   "patientId": "Patient7875",
+   "studyId": "pan_origimed_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Liver Hepatocellular Carcinoma"
+  },
+  {
+   "sampleId": "SP102755",
+   "patientId": "DO46836",
+   "studyId": "pancan_pcawg_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "SP34431",
+   "patientId": "DO16233",
+   "studyId": "pancan_pcawg_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "SP36498",
+   "patientId": "DO17323",
+   "studyId": "pancan_pcawg_2020",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "C3L-01313-03",
+   "patientId": "C3L-01313",
+   "studyId": "rcc_cptac_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "C3N-00149-02",
+   "patientId": "C3N-00149",
+   "studyId": "rcc_cptac_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "C3N-00149-03",
+   "patientId": "C3N-00149",
+   "studyId": "rcc_cptac_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "C3N-00149-04",
+   "patientId": "C3N-00149",
+   "studyId": "rcc_cptac_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "C3N-00244-02",
+   "patientId": "C3N-00244",
+   "studyId": "rcc_cptac_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "p92137",
+   "patientId": "p92137",
+   "studyId": "rcc_iatlas_immotion150_2018",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "studyId": "skcm_tcga_gdc",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Cutaneous Melanoma"
+  },
+  {
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "studyId": "skcm_tcga_pan_can_atlas_2018",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Melanoma"
+  },
+  {
+   "sampleId": "TCGA-EE-A180-06",
+   "patientId": "TCGA-EE-A180",
+   "studyId": "skcm_tcga_pub_2015",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Melanoma"
+  },
+  {
+   "sampleId": "P-0006334-T01-IM5",
+   "patientId": "P-0006334",
+   "studyId": "tmb_mskcc_2018",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  },
+  {
+   "sampleId": "P-0006557-T01-IM5",
+   "patientId": "P-0006557",
+   "studyId": "tmb_mskcc_2018",
+   "clinicalAttributeId": "CANCER_TYPE",
+   "value": "Renal Cell Carcinoma"
+  }
+ ],
+ "panels": [
+  {
+   "genePanelId": "IMPACT341",
+   "description": "Targeted (341 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT410",
+   "description": "Targeted (410 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT468",
+   "description": "Targeted (468 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 2969,
+     "hugoGeneSymbol": "GTF2I"
+    },
+    {
+     "entrezGeneId": 4913,
+     "hugoGeneSymbol": "NTHL1"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  },
+  {
+   "genePanelId": "IMPACT505",
+   "description": "Targeted (505 cancer genes) sequencing of various tumor types via MSK-IMPACT on Illumina HiSeq sequencers.",
+   "genes": [
+    {
+     "entrezGeneId": 26523,
+     "hugoGeneSymbol": "AGO1"
+    },
+    {
+     "entrezGeneId": 29123,
+     "hugoGeneSymbol": "ANKRD11"
+    },
+    {
+     "entrezGeneId": 6314,
+     "hugoGeneSymbol": "ATXN7"
+    },
+    {
+     "entrezGeneId": 8915,
+     "hugoGeneSymbol": "BCL10"
+    },
+    {
+     "entrezGeneId": 673,
+     "hugoGeneSymbol": "BRAF"
+    },
+    {
+     "entrezGeneId": 4913,
+     "hugoGeneSymbol": "NTHL1"
+    },
+    {
+     "entrezGeneId": 7157,
+     "hugoGeneSymbol": "TP53"
+    },
+    {
+     "entrezGeneId": 7428,
+     "hugoGeneSymbol": "VHL"
+    }
+   ]
+  }
+ ]
+}

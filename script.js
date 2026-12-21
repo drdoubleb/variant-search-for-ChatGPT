@@ -184,6 +184,10 @@ const API_TIMEOUT_MS = {
     // "Copy prompt" calls no model: it waits only for the assembled prompt.
     aiReviewPrompt: 60000,
     cbioportal: 15000,
+    // One request of the all-studies search: up to ~20,000 mutation rows
+    // (CBIOPORTAL_ALL_STUDIES), which cBioPortal takes a few seconds to start
+    // answering.
+    cbioportalAllStudies: 30000,
     clingen: 10000,
     dgidb: 12000,
     openFda: 12000,
@@ -7123,47 +7127,95 @@ function createClinicalTrialsCard({ container, gene, tumorType, cardCache }) {
 /*
  * ── Cancer Prevalence card (cBioPortal) ─────────────────────────────────────
  *
- * "How often is this variant seen, and in which tumor types?" answered from
- * cBioPortal's public API (CORS-open — called directly from the browser, no
- * serverless function spent). v1 queries one large pan-cancer cohort,
- * MSK-IMPACT 2017 (10,945 prospectively sequenced tumors), which is frozen —
- * hence the hard-coded denominator — and clearly labels the source.
+ * Answered from cBioPortal's public API (CORS-open — called directly from the
+ * browser, no serverless function spent). The card asks two questions, and
+ * they need different data:
+ *
+ *   "How common is it?"  One large pan-cancer cohort, MSK-IMPACT 50K (54,331
+ *   tumors sequenced at one institution; Bandlamudi et al., Cancer Cell 2026),
+ *   which is published and does not grow — hence the hard-coded sizes — and
+ *   is named as the source of every percentage. It replaced MSK-IMPACT 2017
+ *   (10,945 tumors), most of which it also holds.
+ *
+ *   "Has it been seen at all, and where?"  Every study cBioPortal holds
+ *   mutation data for (searchCbioportalAllStudies). One cohort cannot answer
+ *   this: VHL G93R is in none of either MSK-IMPACT cohort's tumors and in two
+ *   of the China Pan-cancer study's, and the card used to say only "not seen
+ *   in this cohort".
  */
 const CBIOPORTAL_API = 'https://www.cbioportal.org/api';
 const CBIOPORTAL_STUDY = {
-    id: 'msk_impact_2017',
-    name: 'MSK-IMPACT 2017',
-    sampleListId: 'msk_impact_2017_all',
-    profileId: 'msk_impact_2017_mutations',
-    totalSamples: 10945, // allSampleCount of the frozen study
-    url: 'https://www.cbioportal.org/study/summary?id=msk_impact_2017'
+    id: 'msk_impact_50k_2026',
+    name: 'MSK-IMPACT 50K',
+    citation: 'Bandlamudi et al., Cancer Cell 2026',
+    sampleListId: 'msk_impact_50k_2026_all',
+    profileId: 'msk_impact_50k_2026_mutations',
+    totalSamples: 54331, // allSampleCount of the published study
+    // The assay grew while the cohort was being sequenced: how many of its
+    // tumors went through each version of the panel (the study's GENE_PANEL
+    // attribute). A gene added in a later version was not looked at in the
+    // earlier tumors, and they do not belong in its denominator — for a third
+    // of the panel's genes that is not all 54,331, and for 37 of them it is
+    // 7,817 (cbioportalProfiledSamples).
+    panels: { IMPACT341: 2599, IMPACT410: 9366, IMPACT468: 34549, IMPACT505: 7817 },
+    url: 'https://www.cbioportal.org/study/summary?id=msk_impact_50k_2026'
 };
 
-async function fetchCbioportalGeneMutations(gene) {
+/*
+ * The API has no filter by protein change, so the all-studies search fetches
+ * every mutation of the gene and reads them here. A row is about 0.7 kB of
+ * JSON: 3 MB for VHL (4,650 rows in 550 studies, December 2026) and over
+ * 100 MB for TP53 (150,926 rows). So the rows are counted first — one request,
+ * answered in a header — and fetched in as many requests as keep each near
+ * `rowsPerRequest`. Each answer is tallied and dropped before the next is
+ * read, so what is held at once stays small whatever the gene.
+ */
+const CBIOPORTAL_ALL_STUDIES = {
+    rowsPerRequest: 20000,
+    maxRequests: 12,
+    concurrency: 3,
+    cancerTypeCap: 1000,
+    studiesShown: 5,
+    changesShown: 8
+};
+
+// The cBioPortal page that shows a gene's alterations in one study.
+function cbioportalGeneInStudyUrl(studyId, gene) {
+    return `https://www.cbioportal.org/results?cancer_study_list=${encodeURIComponent(studyId)}&gene_list=${encodeURIComponent(gene)}`;
+}
+
+async function fetchCbioportalEntrezId(gene) {
     const geneRes = await fetchWithTimeout(
         `${CBIOPORTAL_API}/genes/${encodeURIComponent(gene)}`,
         { headers: { 'Accept': 'application/json' } }, API_TIMEOUT_MS.cbioportal);
     if (!geneRes.ok) return null; // unknown symbol → no card data
     const geneData = await geneRes.json();
     const entrez = Number(geneData && geneData.entrezGeneId);
-    if (!Number.isInteger(entrez) || entrez <= 0) return null;
-    const mutRes = await fetchWithTimeout(
+    return Number.isInteger(entrez) && entrez > 0 ? entrez : null;
+}
+
+// Every mutation of the gene in the prevalence cohort. Asked twice if need
+// be: the search of every study reads these rows too (see createCbioportalCard).
+async function fetchCbioportalCohortMutations(entrez) {
+    const mutRes = await fetchWithRetry(
         `${CBIOPORTAL_API}/molecular-profiles/${CBIOPORTAL_STUDY.profileId}/mutations/fetch?projection=SUMMARY`,
         {
             method: 'POST',
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({ sampleListId: CBIOPORTAL_STUDY.sampleListId, entrezGeneIds: [entrez] })
-        }, API_TIMEOUT_MS.cbioportal);
+        }, API_TIMEOUT_MS.cbioportal, { attempts: 2 });
     if (!mutRes.ok) throw new Error(`cBioPortal mutations fetch failed (${mutRes.status})`);
     const mutations = await mutRes.json();
-    return { entrez, mutations: Array.isArray(mutations) ? mutations : [] };
+    return Array.isArray(mutations) ? mutations : [];
 }
 
-// Resolve CANCER_TYPE for a set of sample IDs. Capped so a very common gene
-// (TP53) cannot post a giant identifier list; callers note when capped.
-async function fetchCbioportalCancerTypes(sampleIds, cap = 1000) {
-    const ids = sampleIds.slice(0, cap);
-    if (ids.length === 0) return {};
+// Resolve CANCER_TYPE for a set of samples, each { sampleId, studyId }. Capped
+// so a very common variant cannot post a giant identifier list; callers note
+// when capped. Resolves a Map of sample ID → cancer type.
+async function fetchCbioportalCancerTypes(samples, cap = CBIOPORTAL_ALL_STUDIES.cancerTypeCap) {
+    const asked = samples.slice(0, cap);
+    const typeBySample = new Map();
+    if (asked.length === 0) return typeBySample;
     const res = await fetchWithTimeout(
         `${CBIOPORTAL_API}/clinical-data/fetch?clinicalDataType=SAMPLE&projection=SUMMARY`,
         {
@@ -7171,22 +7223,420 @@ async function fetchCbioportalCancerTypes(sampleIds, cap = 1000) {
             headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
             body: JSON.stringify({
                 attributeIds: ['CANCER_TYPE'],
-                identifiers: ids.map((id) => ({ entityId: id, studyId: CBIOPORTAL_STUDY.id }))
+                identifiers: asked.map(({ sampleId, studyId }) => ({ entityId: sampleId, studyId }))
             })
         }, API_TIMEOUT_MS.cbioportal);
     if (!res.ok) throw new Error(`cBioPortal clinical-data fetch failed (${res.status})`);
     const rows = await res.json();
-    const bySample = {};
     (Array.isArray(rows) ? rows : []).forEach((r) => {
-        if (r && r.sampleId && r.value) bySample[r.sampleId] = r.value;
+        if (r && r.sampleId && r.value) typeBySample.set(r.sampleId, r.value);
     });
-    return bySample;
+    return typeBySample;
+}
+
+// [cancer type, samples] pairs, most samples first. Counts only the samples
+// asked about, whatever the response holds.
+function countCbioportalCancerTypes(typeBySample, samples) {
+    const counts = new Map();
+    samples.forEach(({ sampleId }) => {
+        const type = typeBySample.get(sampleId);
+        if (type) counts.set(type, (counts.get(type) || 0) + 1);
+    });
+    return [...counts.entries()].sort((a, b) => b[1] - a[1]);
+}
+
+// At most `cap` of a list's items, taken at even steps through it. A hotspot's
+// carriers are too many to ask the tumor type of each (BRAF V600E: 4,094), and
+// the first thousand of a list in order of sample ID are the studies whose IDs
+// sort first, not a fair thousand.
+function evenlySpaced(items, cap) {
+    if (items.length <= cap) return items;
+    return Array.from({ length: cap }, (_, i) => items[Math.floor((i * items.length) / cap)]);
+}
+
+// Which studies have mutation data, what each is called and how many of its
+// samples were sequenced, from the API's two lists:
+//   { profiles: [{ id, studyId }], studies: Map(studyId → { name, samples }) }
+function cbioportalCatalogFrom(profiles, studies) {
+    const byId = new Map();
+    (Array.isArray(studies) ? studies : []).forEach((s) => {
+        if (!s || !s.studyId) return;
+        byId.set(s.studyId, {
+            name: String(s.name || s.studyId),
+            samples: Number(s.sequencedSampleCount) || Number(s.allSampleCount) || 0
+        });
+    });
+    return {
+        profiles: (Array.isArray(profiles) ? profiles : [])
+            .filter((p) => p && p.molecularAlterationType === 'MUTATION_EXTENDED' && p.molecularProfileId && p.studyId)
+            .map((p) => ({ id: p.molecularProfileId, studyId: p.studyId })),
+        studies: byId
+    };
+}
+
+// For a request whose answer is the same for every lookup: `ask` is made once
+// a page. A failure is not kept — the next lookup asks again.
+function askedOncePerPage(ask) {
+    let request = null;
+    return () => {
+        if (!request) {
+            const made = ask();
+            request = made;
+            made.catch(() => {
+                if (request === made) request = null;
+            });
+        }
+        return request;
+    };
+}
+
+const fetchCbioportalCatalog = askedOncePerPage(async () => {
+    const list = async (path) => {
+        const res = await fetchWithTimeout(`${CBIOPORTAL_API}/${path}`,
+            { headers: { 'Accept': 'application/json' } }, API_TIMEOUT_MS.cbioportal);
+        if (!res.ok) throw new Error(`cBioPortal ${path.split('?')[0]} fetch failed (${res.status})`);
+        return res.json();
+    };
+    const [profiles, studies] = await Promise.all([list('molecular-profiles?projection=SUMMARY'), list('studies?projection=DETAILED')]);
+    return cbioportalCatalogFrom(profiles, studies);
+});
+
+// Which genes each version of the cohort's panel sequences, from the API's
+// gene-panel records: Map(panel ID → Set of Entrez IDs).
+function cbioportalPanelGenesFrom(panels) {
+    const genes = new Map();
+    (Array.isArray(panels) ? panels : []).forEach((panel) => {
+        if (!panel || !panel.genePanelId || !Array.isArray(panel.genes)) return;
+        genes.set(panel.genePanelId, new Set(panel.genes.map((g) => Number(g && g.entrezGeneId))));
+    });
+    return genes;
+}
+
+const fetchCbioportalPanelGenes = askedOncePerPage(async () => {
+    const res = await fetchWithTimeout(`${CBIOPORTAL_API}/gene-panels/fetch?projection=DETAILED`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify(Object.keys(CBIOPORTAL_STUDY.panels))
+        }, API_TIMEOUT_MS.cbioportal);
+    if (!res.ok) throw new Error(`cBioPortal gene-panels fetch failed (${res.status})`);
+    return cbioportalPanelGenesFrom(await res.json());
+});
+
+// How many of the cohort's tumors were sequenced for a gene: those that went
+// through a version of the panel that has it. 0 for a gene on none of them;
+// null where a version's gene list is missing, and so it cannot be said.
+// (For every gene with a mutation in the cohort this is the number cBioPortal
+// itself gives as "profiled".)
+function cbioportalProfiledSamples(panelGenes, entrez) {
+    let samples = 0;
+    for (const [panelId, size] of Object.entries(CBIOPORTAL_STUDY.panels)) {
+        const genes = panelGenes.get(panelId);
+        if (!genes) return null;
+        if (genes.has(entrez)) samples += size;
+    }
+    return samples;
+}
+
+// Split the mutation profiles into the groups to request: as many as keep each
+// answer near rowsPerRequest, each with about the same number of sequenced
+// samples (the largest studies are dealt out first, each to the lightest group
+// so far). A row count that is not known is planned for as the largest.
+function planCbioportalRequests(catalog, totalRows) {
+    const { rowsPerRequest, maxRequests } = CBIOPORTAL_ALL_STUDIES;
+    const wanted = Number.isFinite(totalRows) && totalRows >= 0 ? Math.ceil(totalRows / rowsPerRequest) : maxRequests;
+    const count = Math.max(1, Math.min(maxRequests, wanted, catalog.profiles.length));
+    const groups = Array.from({ length: count }, () => ({ samples: 0, ids: [] }));
+    const samplesIn = (profile) => (catalog.studies.get(profile.studyId) || {}).samples || 1;
+    [...catalog.profiles].sort((a, b) => samplesIn(b) - samplesIn(a)).forEach((profile) => {
+        const lightest = groups.reduce((least, group) => (group.samples < least.samples ? group : least));
+        lightest.samples += samplesIn(profile);
+        lightest.ids.push(profile.id);
+    });
+    return groups.map((group) => group.ids).filter((ids) => ids.length > 0);
+}
+
+// What is kept of a gene's mutations as they arrive: which samples carry the
+// change asked about, and which other changes touch the same residues.
+function newCbioportalTally(proteinChange) {
+    const target = normaliseProteinForCivicMatch(proteinChange || '');
+    return {
+        target,
+        range: parseProteinResidueRange(target),
+        rows: 0,
+        samples: new Map(),      // sample ID → { studies: Set, germline }
+        otherChanges: new Map(), // normalised change → { change, samples: Set }
+        spellings: new Map()     // a protein change as spelled → { norm, range }
+    };
+}
+
+function tallyCbioportalRows(tally, mutations) {
+    (Array.isArray(mutations) ? mutations : []).forEach((m) => {
+        if (!m || !m.sampleId) return;
+        tally.rows += 1;
+        const spelled = String(m.proteinChange || '').trim();
+        if (!spelled) return;
+        // The same few spellings come thousands of times over: read each once.
+        let read = tally.spellings.get(spelled);
+        if (!read) {
+            read = { norm: normaliseProteinForCivicMatch(spelled), range: parseProteinResidueRange(spelled) };
+            tally.spellings.set(spelled, read);
+        }
+        if (tally.target && read.norm === tally.target) {
+            let sample = tally.samples.get(m.sampleId);
+            if (!sample) {
+                sample = { studies: new Set(), germline: false };
+                tally.samples.set(m.sampleId, sample);
+            }
+            if (m.studyId) sample.studies.add(m.studyId);
+            if (/germline/i.test(String(m.mutationStatus || ''))) sample.germline = true;
+            return;
+        }
+        if (!tally.range || !read.range
+            || read.range.start > tally.range.end || read.range.end < tally.range.start) return;
+        let other = tally.otherChanges.get(read.norm);
+        if (!other) {
+            other = { change: spelled, samples: new Set() };
+            tally.otherChanges.set(read.norm, other);
+        }
+        // Of two spellings of one change ("G93AFS*66", "G93Afs*66") the same
+        // one is shown whichever arrived first: the one with lower case in it.
+        if (spelled > other.change) other.change = spelled;
+        other.samples.add(m.sampleId);
+    });
+}
+
+// The tally as the card and the AI review read it. Samples are counted by ID,
+// not summed over studies: studies share them (one TCGA tumor is in six, one
+// MSK tumor in twelve), and the sum makes TP53 R175H's 3,202 samples 6,933.
+function summariseCbioportalTally(tally, catalog) {
+    const perStudy = new Map();
+    const sampleRefs = [];
+    let germlineSamples = 0;
+    tally.samples.forEach((sample, sampleId) => {
+        if (sample.germline) germlineSamples += 1;
+        sample.studies.forEach((studyId) => perStudy.set(studyId, (perStudy.get(studyId) || 0) + 1));
+        // Any one of its studies can say what kind of tumor the sample is. The
+        // choice, like the order below, must not turn on which request
+        // answered first.
+        const [studyId] = [...sample.studies].sort();
+        if (studyId) sampleRefs.push({ sampleId, studyId });
+    });
+    sampleRefs.sort((a, b) => (a.sampleId < b.sampleId ? -1 : a.sampleId > b.sampleId ? 1 : 0));
+    const studies = [...perStudy.entries()].map(([id, samples]) => {
+        const known = catalog.studies.get(id);
+        return { id, name: known ? known.name : id, samples, studySamples: known ? known.samples : 0 };
+    }).sort((a, b) => b.samples - a.samples || a.name.localeCompare(b.name));
+    const otherChanges = [...tally.otherChanges.values()]
+        .map((other) => ({ change: other.change, samples: other.samples.size }))
+        .sort((a, b) => b.samples - a.samples || a.change.localeCompare(b.change));
+    const { start, end } = tally.range || {};
+    return {
+        variant: tally.target,
+        samples: tally.samples.size,
+        germlineSamples,
+        sampleRefs,
+        studies,
+        residues: tally.range ? (start === end ? `residue ${start}` : `residues ${start}–${end}`) : '',
+        otherChanges,
+        geneMutations: tally.rows
+    };
+}
+
+/*
+ * Look for one protein change in every study that has mutation data.
+ *
+ * Resolves summariseCbioportalTally's summary with { studiesTotal,
+ * studiesSearched }. A group of studies whose request fails (after one retry)
+ * is left out and counted, so "not found" is never said of studies that were
+ * not read. Rejects when cBioPortal cannot be asked at all.
+ *
+ * `have`: one study's rows that the caller is fetching anyway —
+ * { profileId, rows: a promise of that profile's mutations of the gene }.
+ * They are read from there instead of being downloaded a second time (the
+ * prevalence cohort is the largest study there is: 26,720 rows for TP53).
+ */
+async function searchCbioportalAllStudies(entrez, proteinChange, have = null) {
+    const everything = await fetchCbioportalCatalog();
+    if (everything.profiles.length === 0) throw new Error('cBioPortal listed no studies with mutation data');
+    const held = have ? everything.profiles.filter((profile) => profile.id === have.profileId) : [];
+    // (Read below, if the search gets that far. Their failure is the caller's
+    // to report either way, and must not surface as an unhandled rejection.)
+    if (have) Promise.resolve(have.rows).catch(() => {});
+    const catalog = held.length > 0
+        ? { ...everything, profiles: everything.profiles.filter((profile) => profile.id !== have.profileId) }
+        : everything;
+    const ask = (projection, profileIds) => fetchWithRetry(
+        `${CBIOPORTAL_API}/mutations/fetch?projection=${projection}`,
+        {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+            body: JSON.stringify({ entrezGeneIds: [entrez], molecularProfileIds: profileIds })
+        }, API_TIMEOUT_MS.cbioportalAllStudies, { attempts: 2 });
+
+    // projection=META: the row count in a header, and no rows.
+    let totalRows = 0;
+    if (catalog.profiles.length > 0) {
+        const counted = await ask('META', catalog.profiles.map((profile) => profile.id));
+        if (!counted.ok) throw new Error(`cBioPortal mutation count failed (${counted.status})`);
+        const header = counted.headers && typeof counted.headers.get === 'function' ? counted.headers.get('total-count') : null;
+        totalRows = header === null || header === '' ? NaN : Number(header);
+    }
+
+    const groups = planCbioportalRequests(catalog, totalRows);
+    const tally = newCbioportalTally(proteinChange);
+    let unread = 0;
+    let lastFailure = null;
+    let next = 0;
+    const readHeld = async () => {
+        try {
+            tallyCbioportalRows(tally, await have.rows);
+        } catch (err) {
+            lastFailure = err;
+            unread += held.length;
+        }
+    };
+    const readGroups = async () => {
+        while (next < groups.length) {
+            const profileIds = groups[next++];
+            try {
+                const res = await ask('SUMMARY', profileIds);
+                if (!res.ok) throw new Error(`cBioPortal mutations fetch failed (${res.status})`);
+                tallyCbioportalRows(tally, await res.json());
+            } catch (err) {
+                console.warn('cBioPortal all-studies request failed', err);
+                lastFailure = err;
+                unread += profileIds.length;
+            }
+        }
+    };
+    await Promise.all([
+        ...Array.from({ length: Math.min(CBIOPORTAL_ALL_STUDIES.concurrency, groups.length) }, readGroups),
+        ...(held.length > 0 ? [readHeld()] : [])
+    ]);
+    const studiesTotal = everything.profiles.length;
+    if (unread >= studiesTotal) throw lastFailure || new Error('cBioPortal mutations fetch failed');
+    return { ...summariseCbioportalTally(tally, everything), studiesTotal, studiesSearched: studiesTotal - unread };
+}
+
+// The all-studies result as the AI review is given it.
+function cbioportalAllStudiesForAi(gene, found, cancerTypes, cancerTypeSamples) {
+    return {
+        gene,
+        variant: found.variant,
+        studies_with_mutation_data: found.studiesTotal,
+        studies_searched: found.studiesSearched,
+        gene_mutation_records_read: found.geneMutations,
+        variant_samples: found.samples,
+        variant_samples_called_germline: found.germlineSamples,
+        variant_studies_total: found.studies.length,
+        variant_studies: found.studies.slice(0, 25).map((study) => ({
+            study_id: study.id,
+            name: study.name,
+            variant_samples: study.samples,
+            sequenced_samples: study.studySamples || null
+        })),
+        cancer_type_breakdown: cancerTypes.map(([cancer_type, count]) => ({ cancer_type, count })),
+        // How many of the samples the breakdown is of: all of them, or an evenly spaced subset.
+        cancer_type_breakdown_samples: cancerTypeSamples,
+        cancer_type_breakdown_capped: cancerTypeSamples < found.samples,
+        other_changes_at_same_residues: {
+            residues: found.residues || null,
+            total: found.otherChanges.length,
+            changes: found.otherChanges.slice(0, 15)
+        },
+        note: 'Distinct sample IDs across every cBioPortal study with mutation data. Studies share samples (each is counted once), '
+            + 'include cell lines, xenografts and blood-derived cohorts, and do not all sequence this gene: '
+            + 'these are sightings, not a prevalence. variant_studies lists each study the variant is in; a sample can be in several.'
+    };
+}
+
+// Draw the "All cBioPortal studies" section: where the variant was seen, in
+// what kinds of tumor, and what else has been seen at the same residues.
+function renderCbioportalAllStudies(section, { gene, found, cancerTypes = [], cancerTypeSamples = found.samples }) {
+    const add = (parent, tag, css, text) => {
+        const node = document.createElement(tag);
+        if (css) node.style.cssText = css;
+        if (text !== undefined) node.textContent = text;
+        parent.appendChild(node);
+        return node;
+    };
+    const plural = (n, one, many = `${one}s`) => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+    const complete = found.studiesSearched >= found.studiesTotal;
+    section.innerHTML = '';
+    add(section, 'div', 'font-size:0.84rem;font-weight:600;', 'All cBioPortal studies');
+    add(section, 'div', 'font-size:0.78rem;color:#6b7280;margin-bottom:4px;',
+        `${plural(found.studiesTotal, 'study', 'studies')} with mutation data · ${plural(found.geneMutations, `${gene} mutation`)} read`);
+    if (!complete) {
+        add(section, 'div', 'font-size:0.8rem;color:#b45309;margin-bottom:4px;',
+            `Only ${found.studiesSearched.toLocaleString()} of the ${found.studiesTotal.toLocaleString()} studies answered, so this search is incomplete.`);
+    }
+
+    const seen = add(section, 'div', 'font-size:0.86rem;margin-bottom:2px;');
+    add(seen, 'strong', '', `${found.variant}:`);
+    if (found.samples > 0) {
+        seen.appendChild(document.createTextNode(` ${plural(found.samples, 'sample')} in ${plural(found.studies.length, 'study', 'studies')}`
+            + (found.germlineSamples > 0 ? ` (${found.germlineSamples.toLocaleString()} called germline)` : '')));
+    } else {
+        seen.appendChild(document.createTextNode(complete ? ' not found in any study' : ' not found in the studies that answered'));
+    }
+
+    const studyItem = (list, study) => {
+        const li = add(list, 'li');
+        const link = add(li, 'a', '', `${study.name} ↗`);
+        link.href = cbioportalGeneInStudyUrl(study.id, gene);
+        link.target = '_blank';
+        link.rel = 'noopener noreferrer';
+        li.appendChild(document.createTextNode(study.studySamples > 0
+            ? ` — ${study.samples.toLocaleString()} of ${plural(study.studySamples, 'sample')}`
+            : ` — ${plural(study.samples, 'sample')}`));
+    };
+    const listCss = 'margin:0.2rem 0 0.3rem;font-size:0.82rem;padding-left:1.2rem;line-height:1.5;';
+    if (found.studies.length > 0) {
+        const shown = found.studies.slice(0, CBIOPORTAL_ALL_STUDIES.studiesShown);
+        const list = add(section, 'ul', listCss);
+        shown.forEach((study) => studyItem(list, study));
+        if (found.studies.length > shown.length) {
+            const more = add(section, 'details');
+            add(more, 'summary', 'font-size:0.82rem;cursor:pointer;', plural(found.studies.length - shown.length, 'more study', 'more studies'));
+            const rest = add(more, 'ul', listCss);
+            found.studies.slice(shown.length).forEach((study) => studyItem(rest, study));
+        }
+    }
+
+    if (cancerTypes.length > 0) {
+        add(section, 'div', 'font-size:0.84rem;font-weight:600;margin-top:0.4rem;',
+            `Tumor types with ${found.variant}, all studies${cancerTypeSamples < found.samples
+                ? ` (${cancerTypeSamples.toLocaleString()} of the ${found.samples.toLocaleString()} samples)` : ''}:`);
+        const shown = cancerTypes.slice(0, 8);
+        add(section, 'div', 'font-size:0.82rem;color:#374151;line-height:1.5;',
+            shown.map(([type, n]) => `${type} (${n.toLocaleString()})`).join(' · ')
+            + (cancerTypes.length > shown.length ? ` · +${cancerTypes.length - shown.length} more` : ''));
+    }
+
+    if (found.otherChanges.length > 0) {
+        const others = add(section, 'details', 'margin-top:0.3rem;');
+        add(others, 'summary', 'font-size:0.82rem;cursor:pointer;',
+            `Other ${gene} changes at ${found.residues} (${found.otherChanges.length.toLocaleString()})`);
+        const list = add(others, 'ul', listCss);
+        const shown = found.otherChanges.slice(0, CBIOPORTAL_ALL_STUDIES.changesShown);
+        shown.forEach((other) => add(list, 'li', '', `${other.change} — ${plural(other.samples, 'sample')}`));
+        if (found.otherChanges.length > shown.length) {
+            add(list, 'li', 'list-style:none;color:#6b7280;', `+${found.otherChanges.length - shown.length} more`);
+        }
+    }
+
+    add(section, 'div', 'font-size:0.75rem;color:#9ca3af;margin-top:6px;',
+        'Studies share samples, so each sample ID is counted once. They include cell lines, xenografts and blood-derived cohorts, '
+        + 'and not every study sequences this gene: these are sightings, not a prevalence. Research use only.');
 }
 
 // Cancer Prevalence card. `proteinChange` (optional) is matched against the
-// cohort's protein changes after single-letter normalization; without it the
-// card shows gene-level prevalence only. Results land in
-// extras.cbioportal_prevalence for the AI-review payload.
+// cohort's protein changes after single-letter normalization, and looked for
+// in every study with mutation data; without it the card shows gene-level
+// prevalence only.
+// Results land in extras.cbioportal_prevalence (the cohort) and
+// extras.cbioportal_all_studies for the AI-review payload.
 function createCbioportalCard({ container, gene, proteinChange, extras }) {
     if (!gene) return null;
     const card = document.createElement('div');
@@ -7204,7 +7654,7 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
     content.appendChild(sourceLine);
 
     const linkEl = document.createElement('a');
-    linkEl.href = `https://www.cbioportal.org/results?cancer_study_list=${encodeURIComponent(CBIOPORTAL_STUDY.id)}&gene_list=${encodeURIComponent(gene)}`;
+    linkEl.href = cbioportalGeneInStudyUrl(CBIOPORTAL_STUDY.id, gene);
     linkEl.target = '_blank';
     linkEl.rel = 'noopener noreferrer';
     linkEl.textContent = `View ${gene} on cBioPortal ↗`;
@@ -7217,10 +7667,31 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
     spinner.textContent = 'Loading cohort prevalence…';
     resultsDiv.appendChild(spinner);
     content.appendChild(resultsDiv);
+
+    // The all-studies search has its own part of the card: it is asked
+    // alongside the cohort, and neither's failure is the other's.
+    const targetNorm = normaliseProteinForCivicMatch(proteinChange || '');
+    const allStudiesDiv = document.createElement('div');
+    if (targetNorm) {
+        allStudiesDiv.setAttribute('data-cbioportal', 'all-studies');
+        allStudiesDiv.style.cssText = 'margin-top:0.6rem;padding-top:0.5rem;border-top:1px solid #e5e7eb;';
+        const waiting = document.createElement('div');
+        waiting.style.cssText = 'font-size:0.82rem;color:#6b7280;font-style:italic;';
+        waiting.textContent = `Searching every cBioPortal study for ${targetNorm}…`;
+        allStudiesDiv.appendChild(waiting);
+        content.appendChild(allStudiesDiv);
+    }
     card.appendChild(content);
     if (container) container.appendChild(card);
 
-    const pct = (n, d) => (d > 0 ? `${((n / d) * 100).toFixed(n / d < 0.01 ? 2 : 1)}%` : 'n/a');
+    // One decimal from 1% up, two below — and below 0.01%, two significant
+    // figures: one tumor in 54,331 is 0.0018%, not "0.00%".
+    const pct = (n, d) => {
+        if (!(d > 0)) return 'n/a';
+        const percent = (n / d) * 100;
+        if (percent > 0 && percent < 0.01) return `${Number(percent.toPrecision(2))}%`;
+        return `${percent.toFixed(percent < 1 ? 2 : 1)}%`;
+    };
     const line = (html) => {
         const div = document.createElement('div');
         div.style.cssText = 'font-size:0.86rem;margin-bottom:2px;';
@@ -7228,17 +7699,84 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
         return div;
     };
 
+    let allStudiesAsked = false;
+    const showAllStudies = async (entrez, cohortRows) => {
+        try {
+            const found = await searchCbioportalAllStudies(entrez, targetNorm, { profileId: CBIOPORTAL_STUDY.profileId, rows: cohortRows });
+            const cap = CBIOPORTAL_ALL_STUDIES.cancerTypeCap;
+            const asked = evenlySpaced(found.sampleRefs, cap);
+            let cancerTypes = [];
+            try {
+                cancerTypes = countCbioportalCancerTypes(await fetchCbioportalCancerTypes(asked, cap), asked);
+            } catch (e) {
+                console.warn('cBioPortal all-studies cancer-type breakdown failed', e);
+            }
+            renderCbioportalAllStudies(allStudiesDiv, { gene, found, cancerTypes, cancerTypeSamples: asked.length });
+            extras.cbioportal_all_studies = cbioportalAllStudiesForAi(gene, found, cancerTypes, asked.length);
+        } catch (err) {
+            console.warn('cBioPortal all-studies search failed', err);
+            allStudiesDiv.innerHTML = `<div style="font-size:0.82rem;color:#9ca3af;">The other cBioPortal studies could not be searched for ${escapeHtml(targetNorm)} (${escapeHtml(describeUpstreamFailure(err))}).</div>`;
+        }
+    };
+
     (async () => {
-        const data = await fetchCbioportalGeneMutations(gene);
-        if (!data) {
+        const entrez = await fetchCbioportalEntrezId(gene);
+        if (!entrez) {
             resultsDiv.innerHTML = `<div style="font-size:0.82rem;color:#9ca3af;">Gene "${escapeHtml(gene)}" not found in cBioPortal.</div>`;
+            allStudiesDiv.remove();
             return;
         }
-        const { mutations } = data;
-        const total = CBIOPORTAL_STUDY.totalSamples;
+        // The cohort's rows are asked for once and read twice: here, and by the
+        // search of every study, of which the cohort is one.
+        const cohortRows = fetchCbioportalCohortMutations(entrez);
+        if (targetNorm) {
+            allStudiesAsked = true;
+            showAllStudies(entrez, cohortRows);
+        }
+        const [mutations, profiled] = await Promise.all([
+            cohortRows,
+            fetchCbioportalPanelGenes().then((panelGenes) => cbioportalProfiledSamples(panelGenes, entrez)).catch((err) => {
+                console.warn('cBioPortal gene-panel lookup failed', err);
+                return null;
+            })
+        ]);
+        const cohortTotal = CBIOPORTAL_STUDY.totalSamples;
+        const sourceNote = () => {
+            const note = document.createElement('div');
+            note.style.cssText = 'font-size:0.75rem;color:#9ca3af;margin-top:6px;';
+            note.textContent = `Source: cBioPortal (${CBIOPORTAL_STUDY.name}, ${CBIOPORTAL_STUDY.citation}: one institution's clinical tumor sequencing on a targeted panel — not population prevalence). Research use only.`;
+            return note;
+        };
+        const aside = (text) => {
+            const div = document.createElement('div');
+            div.style.cssText = 'font-size:0.78rem;color:#6b7280;margin-bottom:2px;';
+            div.textContent = text;
+            return div;
+        };
+        const study = { id: CBIOPORTAL_STUDY.id, name: CBIOPORTAL_STUDY.name, citation: CBIOPORTAL_STUDY.citation, total_samples: cohortTotal };
+
+        // A gene on no version of the panel was not sequenced: its absence from
+        // the cohort says nothing, and "0 of 54,331 tumors" would say it does.
+        if (profiled === 0) {
+            resultsDiv.innerHTML = '';
+            resultsDiv.appendChild(line(`<strong>${escapeHtml(gene)}:</strong> not on the MSK-IMPACT panel, so this cohort did not sequence it and cannot show how common its changes are.`));
+            resultsDiv.appendChild(sourceNote());
+            extras.cbioportal_prevalence = {
+                study,
+                gene,
+                gene_profiled_samples: 0,
+                variant: targetNorm || null,
+                note: 'The gene is not on the cohort\'s sequencing panel: the cohort has no data on it, and a variant\'s absence from it is not evidence.'
+            };
+            return;
+        }
+        // Tumors sequenced for the gene: all of the cohort, or those on the
+        // versions of the panel that have it. Not known (null): the whole cohort
+        // stands in, and the card says that it does.
+        const total = profiled === null ? cohortTotal : profiled;
+        const partly = total < cohortTotal;
         const geneSamples = new Set(mutations.map((m) => m.sampleId).filter(Boolean));
 
-        const targetNorm = normaliseProteinForCivicMatch(proteinChange || '');
         const matchedSampleSet = new Set();
         const changeCounts = {};
         mutations.forEach((m) => {
@@ -7250,10 +7788,15 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
         });
 
         resultsDiv.innerHTML = '';
-        resultsDiv.appendChild(line(`<strong>${escapeHtml(gene)} mutated:</strong> ${geneSamples.size.toLocaleString()} of ${total.toLocaleString()} tumors (${pct(geneSamples.size, total)})`));
+        resultsDiv.appendChild(line(`<strong>${escapeHtml(gene)} mutated:</strong> ${geneSamples.size.toLocaleString()} of ${total.toLocaleString()} tumors${partly ? ` sequenced for ${escapeHtml(gene)}` : ''} (${pct(geneSamples.size, total)})`));
+        if (partly) {
+            resultsDiv.appendChild(aside(`The cohort's other ${(cohortTotal - total).toLocaleString()} tumors went through a version of the panel without ${gene}.`));
+        } else if (profiled === null) {
+            resultsDiv.appendChild(aside(`Which versions of the panel have ${gene} could not be checked: if not all do, these percentages are too low.`));
+        }
         if (targetNorm) {
             if (matchedSampleSet.size > 0) {
-                resultsDiv.appendChild(line(`<strong>${escapeHtml(targetNorm)} specifically:</strong> ${matchedSampleSet.size.toLocaleString()} tumors (${pct(matchedSampleSet.size, total)} of cohort, ${pct(matchedSampleSet.size, geneSamples.size)} of ${escapeHtml(gene)}-mutant)`));
+                resultsDiv.appendChild(line(`<strong>${escapeHtml(targetNorm)} specifically:</strong> ${matchedSampleSet.size.toLocaleString()} tumor${matchedSampleSet.size === 1 ? '' : 's'} (${pct(matchedSampleSet.size, total)} of ${partly ? 'those sequenced' : 'cohort'}, ${pct(matchedSampleSet.size, geneSamples.size)} of ${escapeHtml(gene)}-mutant)`));
             } else {
                 resultsDiv.appendChild(line(`<strong>${escapeHtml(targetNorm)}:</strong> not seen in this cohort`));
             }
@@ -7282,25 +7825,21 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
         const breakdownIds = matchedSampleSet.size > 0 ? [...matchedSampleSet] : [...geneSamples];
         const breakdownLabel = matchedSampleSet.size > 0 ? targetNorm : `${gene}-mutant`;
         let breakdown = [];
-        let breakdownCapped = false;
+        // More carriers than are asked their tumor type (TP53 is mutated in
+        // 24,541 of the cohort's tumors): a thousand taken evenly through them.
+        const CAP = CBIOPORTAL_ALL_STUDIES.cancerTypeCap;
+        const asked = evenlySpaced(breakdownIds, CAP).map((sampleId) => ({ sampleId, studyId: CBIOPORTAL_STUDY.id }));
+        const breakdownCapped = breakdownIds.length > asked.length;
         try {
-            const CAP = 1000;
-            breakdownCapped = breakdownIds.length > CAP;
-            const bySample = await fetchCbioportalCancerTypes(breakdownIds, CAP);
-            // Count only the samples we asked about, whatever the response holds.
-            const wanted = new Set(breakdownIds.slice(0, CAP));
-            const counts = {};
-            Object.entries(bySample).forEach(([sid, ct]) => {
-                if (wanted.has(sid)) counts[ct] = (counts[ct] || 0) + 1;
-            });
-            breakdown = Object.entries(counts).sort((a, b) => b[1] - a[1]);
+            breakdown = countCbioportalCancerTypes(await fetchCbioportalCancerTypes(asked, CAP), asked);
         } catch (e) {
             console.warn('cBioPortal cancer-type breakdown failed', e);
         }
         if (breakdown.length > 0) {
             const bkTitle = document.createElement('div');
             bkTitle.style.cssText = 'font-size:0.84rem;font-weight:600;margin-top:0.4rem;';
-            bkTitle.textContent = `Tumor types with ${breakdownLabel}${breakdownCapped ? ' (first 1,000 samples)' : ''}:`;
+            bkTitle.textContent = `Tumor types with ${breakdownLabel}${breakdownCapped
+                ? ` (${asked.length.toLocaleString()} of the ${breakdownIds.length.toLocaleString()} tumors)` : ''}:`;
             resultsDiv.appendChild(bkTitle);
             const shown = breakdown.slice(0, 8);
             const bkDiv = document.createElement('div');
@@ -7310,26 +7849,29 @@ function createCbioportalCard({ container, gene, proteinChange, extras }) {
             resultsDiv.appendChild(bkDiv);
         }
 
-        const note = document.createElement('div');
-        note.style.cssText = 'font-size:0.75rem;color:#9ca3af;margin-top:6px;';
-        note.textContent = 'Source: cBioPortal (MSK-IMPACT 2017, targeted panel of a single institution\'s advanced-cancer patients — not population prevalence). Research use only.';
-        resultsDiv.appendChild(note);
+        resultsDiv.appendChild(sourceNote());
 
         extras.cbioportal_prevalence = {
-            study: { id: CBIOPORTAL_STUDY.id, name: CBIOPORTAL_STUDY.name, total_samples: total },
+            study,
             gene,
+            // The denominator: the cohort's tumors sequenced for this gene (null: could not be checked).
+            gene_profiled_samples: profiled,
             gene_mutant_samples: geneSamples.size,
             variant: targetNorm || null,
             variant_samples: targetNorm ? matchedSampleSet.size : null,
             top_protein_changes: topChanges.map(([change, n]) => ({ change, count: n })),
             cancer_type_breakdown: breakdown.map(([cancer_type, n]) => ({ cancer_type, count: n })),
             cancer_type_breakdown_for: breakdownLabel,
+            cancer_type_breakdown_samples: asked.length,
             cancer_type_breakdown_capped: breakdownCapped,
-            note: 'Single-institution advanced-cancer sequencing cohort; frequencies are cohort prevalence, not population or incidence figures.'
+            note: 'Single-institution clinical tumor-sequencing cohort on a targeted panel; frequencies are among the tumors sequenced for the gene '
+                + '(gene_profiled_samples), not population or incidence figures.'
         };
     })().catch((err) => {
         console.warn('cBioPortal prevalence card failed', err);
         resultsDiv.innerHTML = '<div style="font-size:0.82rem;color:#9ca3af;">cBioPortal unavailable.</div>';
+        // Where the gene itself could not be looked up, nothing was searched.
+        if (!allStudiesAsked) allStudiesDiv.remove();
     });
 
     return card;
@@ -15979,6 +16521,12 @@ if (typeof process !== 'undefined' && process.versions && process.versions.node)
         // AI review: the request, its deadline, and what a run reports
         fetchAiReview, aiReviewClock, aiReviewDuration, aiReviewRunSummary,
         showAiReviewProgress, AI_REVIEW_SERVER_BUDGET_MS,
+        // cBioPortal: one protein change looked for in every study
+        CBIOPORTAL_ALL_STUDIES, cbioportalCatalogFrom, planCbioportalRequests,
+        newCbioportalTally, tallyCbioportalRows, summariseCbioportalTally,
+        searchCbioportalAllStudies, countCbioportalCancerTypes, evenlySpaced,
+        CBIOPORTAL_STUDY, cbioportalPanelGenesFrom, cbioportalProfiledSamples,
+        cbioportalAllStudiesForAi, renderCbioportalAllStudies, createCbioportalCard,
         // openFDA label filtering
         findOpenFdaNegationSpans, openFdaGeneOnlyInNegativeContext,
         openFdaSynonymsFor, openFdaWordSpans, openFdaGeneAppearsAsWord,

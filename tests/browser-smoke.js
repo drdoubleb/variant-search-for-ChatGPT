@@ -96,10 +96,35 @@ async function installRoutes(page) {
             { sampleId: 'S2', proteinChange: 'V600E' },
             { sampleId: 'S3', proteinChange: 'G469A' }
         ]);
+        // The prevalence cohort's panel versions: BRAF is on all four, so every
+        // tumor of the cohort was sequenced for it.
+        if (/cbioportal\.org\/api\/gene-panels\/fetch/.test(url)) return json(
+            ['IMPACT341', 'IMPACT410', 'IMPACT468', 'IMPACT505'].map(genePanelId => ({ genePanelId, genes: [{ entrezGeneId: 673, hugoGeneSymbol: 'BRAF' }] })));
+        // Every study with mutation data, for the all-studies search: two, and
+        // one tumor (S1) that is in both.
+        if (/cbioportal\.org\/api\/molecular-profiles\?/.test(url)) return json([
+            { molecularProfileId: 'mock_a_mutations', studyId: 'mock_a', molecularAlterationType: 'MUTATION_EXTENDED' },
+            { molecularProfileId: 'mock_a_cna', studyId: 'mock_a', molecularAlterationType: 'COPY_NUMBER_ALTERATION' },
+            { molecularProfileId: 'mock_b_mutations', studyId: 'mock_b', molecularAlterationType: 'MUTATION_EXTENDED' }
+        ]);
+        if (/cbioportal\.org\/api\/studies\?/.test(url)) return json([
+            { studyId: 'mock_a', name: 'Mock Melanoma Study', allSampleCount: 420, sequencedSampleCount: 400 },
+            { studyId: 'mock_b', name: 'Mock Thyroid Study', allSampleCount: 90, sequencedSampleCount: 90 }
+        ]);
+        if (/cbioportal\.org\/api\/mutations\/fetch\?projection=META/.test(url)) return route.fulfill({
+            status: 200, headers: { 'total-count': '4', 'access-control-allow-origin': '*', 'access-control-expose-headers': '*' }, body: ''
+        });
+        if (/cbioportal\.org\/api\/mutations\/fetch/.test(url)) return json([
+            { sampleId: 'S1', studyId: 'mock_a', proteinChange: 'V600E' },
+            { sampleId: 'S1', studyId: 'mock_b', proteinChange: 'V600E' },
+            { sampleId: 'S9', studyId: 'mock_b', proteinChange: 'V600E' },
+            { sampleId: 'S4', studyId: 'mock_a', proteinChange: 'V600K' }
+        ]);
         if (/cbioportal\.org\/api\/clinical-data\/fetch/.test(url)) return json([
             { sampleId: 'S1', clinicalAttributeId: 'CANCER_TYPE', value: 'Melanoma' },
             { sampleId: 'S2', clinicalAttributeId: 'CANCER_TYPE', value: 'Thyroid Cancer' },
-            { sampleId: 'S3', clinicalAttributeId: 'CANCER_TYPE', value: 'Melanoma' }
+            { sampleId: 'S3', clinicalAttributeId: 'CANCER_TYPE', value: 'Melanoma' },
+            { sampleId: 'S9', clinicalAttributeId: 'CANCER_TYPE', value: 'Thyroid Cancer' }
         ]);
         if (/api\/pubmed/.test(url)) {
             // Variant queries get the LitVar2-shaped answer; term queries stay empty.
@@ -177,7 +202,9 @@ async function installRoutes(page) {
             ['CIViC', 'OncoKB', 'PubMed', 'FDA-Approved Drugs (by gene)', 'Clinical Trials', 'Cancer Prevalence', 'Guidelines', 'Optional AI Review']),
             JSON.stringify(titles));
         const cbioGeneText = await page.$eval('[data-card="cancer-prevalence"]', el => el.textContent);
-        check('gene-only: prevalence gene stats', /BRAF mutated:\s*3 of 10,945/.test(cbioGeneText.replace(/\s+/g, ' ')), cbioGeneText.slice(0, 200));
+        check('gene-only: prevalence gene stats', /MSK-IMPACT 50K · 54,331 sequenced tumors/.test(cbioGeneText)
+            && /BRAF mutated:\s*3 of 54,331 tumors \(0\.0055%\)/.test(cbioGeneText.replace(/\s+/g, ' ')), cbioGeneText.slice(0, 200));
+        check('gene-only: no variant, so no search of the other studies', !/All cBioPortal studies|Searching every/.test(cbioGeneText), cbioGeneText.slice(0, 400));
         const pmText = await page.$eval('[data-card="pubmed"]', el => el.textContent);
         check('gene-only: PubMed panel', /Search PubMed/.test(pmText) && /Query: "BRAF"/.test(pmText), pmText.slice(0, 120));
         const fdaTabs = await page.$$eval('[data-card="fda-approved-drugs-by-gene"] .card-tab-btn', els => els.map(e => e.textContent));
@@ -206,9 +233,21 @@ async function installRoutes(page) {
             ['PubMed', 'FDA-Approved Drugs (by gene)', 'Clinical Trials', 'Cancer Prevalence', 'Guidelines', 'Optional AI Review']
                 .every(t => titles.includes(t)), JSON.stringify(titles));
         const cbioText = (await page.$eval('[data-card="cancer-prevalence"]', el => el.textContent)).replace(/\s+/g, ' ');
-        check('variant: prevalence variant stats', /V600E specifically:\s*2 tumors/.test(cbioText), cbioText.slice(0, 250));
+        check('variant: prevalence variant stats', /V600E specifically:\s*2 tumors \(0\.0037% of cohort, 66\.7% of BRAF-mutant\)/.test(cbioText), cbioText.slice(0, 250));
         check('variant: prevalence tumor-type breakdown (only requested samples counted)',
             /Tumor types with V600E:.*Melanoma \(1\) · Thyroid Cancer \(1\)/.test(cbioText), cbioText.slice(0, 320));
+        // The search of every study: S1 is in both studies and is one sample.
+        check('variant: all studies — samples counted once across studies',
+            /All cBioPortal studies\s*2 studies with mutation data · 4 BRAF mutations read\s*V600E:\s*2 samples in 2 studies/.test(cbioText), cbioText.slice(300, 900));
+        check('variant: all studies — each study and its share',
+            /Mock Thyroid Study ↗ — 2 of 90 samples\s*Mock Melanoma Study ↗ — 1 of 400 samples/.test(cbioText), cbioText.slice(300, 900));
+        check('variant: all studies — tumor types and the residue\'s other changes',
+            /Tumor types with V600E, all studies:\s*Melanoma \(1\) · Thyroid Cancer \(1\)/.test(cbioText)
+            && /Other BRAF changes at residue 600 \(1\)\s*V600K — 1 sample/.test(cbioText), cbioText.slice(300, 900));
+        const cbioLinks = await page.$$eval('[data-card="cancer-prevalence"] [data-cbioportal="all-studies"] a', els => els.map(a => a.getAttribute('href')));
+        check('variant: all studies — study links', JSON.stringify(cbioLinks) === JSON.stringify([
+            'https://www.cbioportal.org/results?cancer_study_list=mock_b&gene_list=BRAF',
+            'https://www.cbioportal.org/results?cancer_study_list=mock_a&gene_list=BRAF']), JSON.stringify(cbioLinks));
         const pmLitvarText = (await page.$eval('[data-card="pubmed"]', el => el.textContent)).replace(/\s+/g, ' ');
         check('variant: LitVar2 provenance line', /Variant-matched via LitVar2: p\.V600E \(rs113488022\)/.test(pmLitvarText), pmLitvarText.slice(0, 250));
         const clinvarText = (await page.$eval('[data-card="clinvar"]', el => el.textContent)).replace(/\s+/g, ' ');
